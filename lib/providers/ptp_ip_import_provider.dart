@@ -13,6 +13,8 @@ class PtpIpImportProvider extends CameraBrowserProvider {
     required super.staging,
     required super.library,
     required PtpIpDiscovery discovery,
+    super.albumService,
+    super.settings,
   })  : _discovery = discovery,
         super(source: PhotoSource.ptpip);
 

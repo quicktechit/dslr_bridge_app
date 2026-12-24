@@ -5,9 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/album_record.dart';
-import '../../data/models/photo_record.dart';
 import '../../providers/album_provider.dart';
-import '../../providers/photo_library_provider.dart';
 import '../widgets/photo_tile.dart';
 import '../widgets/source_card.dart';
 import 'ftp_receive_screen.dart';
@@ -28,27 +26,26 @@ class AlbumDetailScreen extends StatefulWidget {
 }
 
 class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
-  List<PhotoRecord> _albumPhotos = [];
-  bool _isLoading = true;
-  final Set<int> _selectedIds = {};
+  final ValueNotifier<Set<int>> _selectedIds = ValueNotifier<Set<int>>({});
 
   @override
   void initState() {
     super.initState();
-    _loadPhotos();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AlbumProvider>().loadPhotosForAlbum(widget.album);
+      }
+    });
   }
 
-  Future<void> _loadPhotos() async {
-    if (widget.album.id == null) return;
-    setState(() => _isLoading = true);
-    final provider = context.read<AlbumProvider>();
-    final photos = await provider.getPhotosForAlbum(widget.album.id!);
-    if (mounted) {
-      setState(() {
-        _albumPhotos = photos;
-        _isLoading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _selectedIds.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshPhotos() async {
+    await context.read<AlbumProvider>().loadPhotosForAlbum(widget.album);
   }
 
   void _showImportBottomSheet() {
@@ -125,7 +122,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 badgeColor: AppTheme.usbColor,
                 onTap: () {
                   Navigator.pop(ctx);
-                  _openScreen(const UsbImportScreen());
+                  _openScreen(UsbImportScreen(album: widget.album, slug: widget.album.slug));
                 },
               ),
               SourceCard(
@@ -136,7 +133,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 badgeColor: AppTheme.wifiColor,
                 onTap: () {
                   Navigator.pop(ctx);
-                  _openScreen(const WifiImportScreen());
+                  _openScreen(WifiImportScreen(album: widget.album, slug: widget.album.slug));
                 },
               ),
               SourceCard(
@@ -150,33 +147,6 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                   _openScreen(const FtpReceiveScreen());
                 },
               ),
-              const SizedBox(height: 10),
-              Divider(color: scheme.outlineVariant),
-              const SizedBox(height: 10),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: scheme.outlineVariant),
-                ),
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.collections_bookmark_rounded, color: scheme.primary),
-                ),
-                title: const Text(
-                  'Assign Staged Photos',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('Add unassigned photos from your local staging grid'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showAssignStagedPhotosDialog();
-                },
-              ),
             ],
           ),
         );
@@ -186,139 +156,16 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
 
   void _openScreen(Widget screen) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-    _loadPhotos();
-  }
-
-  void _showAssignStagedPhotosDialog() async {
-    final library = context.read<PhotoLibraryProvider>();
-    final available = library.photos.where((p) => p.albumId != widget.album.id).toList();
-
-    if (available.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No unassigned photos in local staging.')),
-      );
-      return;
-    }
-
-    final Set<int> selectedForAlbum = {};
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Assign Staged Photos', style: TextStyle(fontWeight: FontWeight.w800)),
-              content: SizedBox(
-                width: double.maxFinite,
-                height: 350,
-                child: available.isEmpty
-                    ? const Center(child: Text('No photos available'))
-                    : GridView.builder(
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                        ),
-                        itemCount: available.length,
-                        itemBuilder: (context, index) {
-                          final p = available[index];
-                          final isSel = selectedForAlbum.contains(p.id);
-                          return GestureDetector(
-                            onTap: () {
-                              setDialogState(() {
-                                if (isSel) {
-                                  selectedForAlbum.remove(p.id);
-                                } else {
-                                  if (p.id != null) selectedForAlbum.add(p.id!);
-                                }
-                              });
-                            },
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: p.thumbnailPath != null && File(p.thumbnailPath!).existsSync()
-                                      ? Image.file(File(p.thumbnailPath!), fit: BoxFit.cover)
-                                      : Container(
-                                          color: Colors.grey.shade800,
-                                          child: const Icon(Icons.photo_rounded, color: Colors.white54),
-                                        ),
-                                ),
-                                if (isSel)
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.brandGold.withValues(alpha: 0.4),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: AppTheme.brandGold, width: 2),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(Icons.check_circle_rounded, color: Colors.white, size: 28),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: selectedForAlbum.isEmpty
-                      ? null
-                      : () async {
-                          final albumProv = context.read<AlbumProvider>();
-                          if (widget.album.id != null) {
-                            await albumProv.assignPhotosToAlbum(
-                              selectedForAlbum.toList(),
-                              widget.album.id!,
-                            );
-                          }
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          _loadPhotos();
-                        },
-                  child: Text('Assign (${selectedForAlbum.length})'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _confirmDeleteAlbum() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Album?'),
-        content: Text('Are you sure you want to delete "${widget.album.name}"? Photos will remain in local staging.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && mounted && widget.album.id != null) {
-      await context.read<AlbumProvider>().deleteAlbum(widget.album.id!);
-      if (mounted) Navigator.pop(context);
-    }
+    _refreshPhotos();
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final albumProv = context.watch<AlbumProvider>();
+    final photos = albumProv.activeAlbumPhotos;
+    final isLoading = albumProv.isAlbumPhotosLoading;
 
     return Scaffold(
       appBar: AppBar(
@@ -328,14 +175,14 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Delete Album',
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-            onPressed: _confirmDeleteAlbum,
+            tooltip: 'Refresh Photos from API',
+            icon: const Icon(Icons.sync_rounded),
+            onPressed: _refreshPhotos,
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _loadPhotos,
+        onRefresh: _refreshPhotos,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           children: [
@@ -375,6 +222,23 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                           ),
                         ),
                       ),
+                      if (widget.album.code != null && widget.album.code!.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            widget.album.code!,
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                       const Spacer(),
                       Icon(Icons.calendar_today_rounded, size: 14, color: scheme.onSurfaceVariant),
                       const SizedBox(width: 4),
@@ -410,7 +274,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                       Icon(Icons.photo_library_rounded, size: 16, color: scheme.primary),
                       const SizedBox(width: 6),
                       Text(
-                        '${_albumPhotos.length} Photos in Album',
+                        '${photos.length} Photos in Album',
                         style: text.bodySmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: scheme.onSurface,
@@ -431,7 +295,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                   style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const Spacer(),
-                if (_albumPhotos.isNotEmpty)
+                if (photos.isNotEmpty)
                   TextButton.icon(
                     onPressed: () => _openScreen(const ReviewScreen()),
                     icon: const Icon(Icons.cloud_upload_outlined, size: 18),
@@ -441,12 +305,12 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
             ),
             const SizedBox(height: 12),
 
-            if (_isLoading)
+            if (isLoading)
               const Padding(
                 padding: EdgeInsets.all(40),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_albumPhotos.isEmpty)
+            else if (photos.isEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                 decoration: BoxDecoration(
@@ -482,32 +346,37 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                 ),
               )
             else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: 0.85,
-                ),
-                itemCount: _albumPhotos.length,
-                itemBuilder: (context, index) {
-                  final photo = _albumPhotos[index];
-                  final isSel = _selectedIds.contains(photo.id);
-                  return PhotoTile(
-                    photo: photo,
-                    selected: isSel,
-                    onTap: () {
-                      setState(() {
-                        if (photo.id != null) {
-                          if (isSel) {
-                            _selectedIds.remove(photo.id);
-                          } else {
-                            _selectedIds.add(photo.id!);
+              ValueListenableBuilder<Set<int>>(
+                valueListenable: _selectedIds,
+                builder: (context, selectedIds, _) {
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 0.85,
+                    ),
+                    itemCount: photos.length,
+                    itemBuilder: (context, index) {
+                      final photo = photos[index];
+                      final isSel = selectedIds.contains(photo.id);
+                      return PhotoTile(
+                        photo: photo,
+                        selected: isSel,
+                        onTap: () {
+                          final updated = Set<int>.from(_selectedIds.value);
+                          if (photo.id != null) {
+                            if (isSel) {
+                              updated.remove(photo.id);
+                            } else {
+                              updated.add(photo.id!);
+                            }
+                            _selectedIds.value = updated;
                           }
-                        }
-                      });
+                        },
+                      );
                     },
                   );
                 },

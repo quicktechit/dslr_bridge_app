@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/file_types.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/remote_camera_file.dart';
+import '../../providers/album_provider.dart';
 import '../../providers/camera_browser_provider.dart';
 
 /// "Browse the camera grid inside your app, check the photos you want and tap
@@ -36,6 +38,81 @@ class CameraGridPicker extends StatelessWidget {
           ),
           child: Column(
             children: [
+              // Target Event Album Bar
+              InkWell(
+                onTap: provider.importing ? null : () => _showAlbumSelectionSheet(context, provider),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                        ? AppTheme.brandGold.withValues(alpha: 0.15)
+                        : scheme.errorContainer.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                          ? AppTheme.brandGold.withValues(alpha: 0.5)
+                          : scheme.error.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.cloud_upload_rounded,
+                        size: 20,
+                        color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                            ? AppTheme.brandGold
+                            : scheme.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Target Server Event Album',
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 10,
+                                  ),
+                            ),
+                            Text(
+                              provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                                  ? (provider.selectedAlbum != null
+                                      ? '${provider.selectedAlbum!.displayName} (${provider.selectedSlug})'
+                                      : 'Slug: ${provider.selectedSlug}')
+                                  : 'Tap to select Event Album for Direct Upload',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                                        ? scheme.onSurface
+                                        : scheme.error,
+                                  ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Text(
+                          provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                              ? 'Change'
+                              : 'Select',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               Row(
                 children: [
                   Container(
@@ -315,12 +392,27 @@ class CameraGridPicker extends StatelessWidget {
                     child: FilledButton.icon(
                       onPressed: provider.selectedCount == 0
                           ? null
-                          : provider.importSelected,
-                      icon: const Icon(Icons.download_rounded),
+                          : () {
+                              if (provider.isDirectUploadMode &&
+                                  (provider.selectedSlug == null || provider.selectedSlug!.isEmpty)) {
+                                _showAlbumSelectionSheet(context, provider);
+                              } else {
+                                provider.importSelected();
+                              }
+                            },
+                      icon: Icon(
+                        provider.isDirectUploadMode
+                            ? Icons.cloud_upload_rounded
+                            : Icons.download_rounded,
+                      ),
                       label: Text(
                         provider.selectedCount == 0
-                            ? 'Select photos to import'
-                            : 'Import to App (${provider.selectedCount})',
+                            ? (provider.isDirectUploadMode
+                                ? 'Select photos to upload'
+                                : 'Select photos to import')
+                            : (provider.isDirectUploadMode
+                                ? 'Upload to Server (${provider.selectedCount})'
+                                : 'Import to App (${provider.selectedCount})'),
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
@@ -406,8 +498,12 @@ class _ImportProgress extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Importing ${provider.importDone + 1} of ${provider.importTotal}'
-                '${provider.currentFile == null ? '' : ' · ${provider.currentFile}'}',
+                provider.isDirectUploadMode
+                    ? 'Uploading ${provider.importDone + 1} of ${provider.importTotal}'
+                      '${provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty ? ' (${provider.selectedSlug})' : ''}'
+                      '${provider.currentFile == null ? '' : ' · ${provider.currentFile}'}'
+                    : 'Importing ${provider.importDone + 1} of ${provider.importTotal}'
+                      '${provider.currentFile == null ? '' : ' · ${provider.currentFile}'}',
                 style: const TextStyle(fontWeight: FontWeight.w700),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -480,6 +576,7 @@ class _CameraTileState extends State<_CameraTile> {
     final scheme = Theme.of(context).colorScheme;
     final isRaw = isRawFile(widget.file.name);
     final isNew = widget.provider.newFileIds.contains(widget.file.id);
+    final isUploaded = widget.provider.isUploaded(widget.file.id);
     final badgeColor = isRaw ? AppTheme.rawBadge : AppTheme.jpgBadge;
 
     return GestureDetector(
@@ -493,8 +590,10 @@ class _CameraTileState extends State<_CameraTile> {
           border: Border.all(
             color: widget.selected
                 ? scheme.primary
-                : (isNew ? AppTheme.emeraldGreen : Colors.transparent),
-            width: widget.selected ? 3 : (isNew ? 2 : 0),
+                : (isUploaded
+                    ? AppTheme.emeraldGreen
+                    : (isNew ? AppTheme.emeraldGreen : Colors.transparent)),
+            width: widget.selected ? 3 : ((isUploaded || isNew) ? 2 : 0),
           ),
           boxShadow: [
             if (widget.selected)
@@ -502,7 +601,7 @@ class _CameraTileState extends State<_CameraTile> {
                 color: scheme.primary.withValues(alpha: 0.35),
                 blurRadius: 8,
               )
-            else if (isNew)
+            else if (isUploaded || isNew)
               BoxShadow(
                 color: AppTheme.emeraldGreen.withValues(alpha: 0.4),
                 blurRadius: 8,
@@ -585,6 +684,39 @@ class _CameraTileState extends State<_CameraTile> {
                     ),
                   ),
                 ),
+              if (isUploaded)
+                Positioned(
+                  top: isNew ? 26 : 6,
+                  left: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.emeraldGreen,
+                      borderRadius: BorderRadius.circular(6),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x661A1612),
+                          blurRadius: 4,
+                        ),
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.cloud_done_rounded, size: 10, color: AppTheme.darkWarmContrast),
+                        SizedBox(width: 3),
+                        Text(
+                          'UPLOADED',
+                          style: TextStyle(
+                            color: AppTheme.darkWarmContrast,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Positioned(
                 left: 6,
                 right: 6,
@@ -625,12 +757,16 @@ class _CameraTileState extends State<_CameraTile> {
                   height: 22,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: widget.selected ? scheme.primary : const Color(0x771A1612),
+                    color: widget.selected
+                        ? scheme.primary
+                        : (isUploaded ? AppTheme.emeraldGreen : const Color(0x771A1612)),
                     border: Border.all(color: Colors.white, width: 1.5),
                   ),
                   child: widget.selected
                       ? Icon(Icons.check_rounded, size: 14, color: scheme.onPrimary)
-                      : null,
+                      : (isUploaded
+                          ? const Icon(Icons.cloud_done_rounded, size: 12, color: AppTheme.darkWarmContrast)
+                          : null),
                 ),
               ),
             ],
@@ -782,4 +918,196 @@ Widget _buildHelpRow(BuildContext context, {required String brand, required Stri
     ],
   );
 }
+
+void _showAlbumSelectionSheet(BuildContext context, CameraBrowserProvider provider) {
+  final albumProv = context.read<AlbumProvider>();
+  final slugController = TextEditingController(text: provider.selectedSlug ?? '');
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) {
+      final scheme = Theme.of(context).colorScheme;
+      final text = Theme.of(context).textTheme;
+
+      return StatefulBuilder(
+        builder: (context, setModalState) {
+          final publicAlbums = albumProv.publicAlbums;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              MediaQuery.of(context).viewInsets.bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.brandGold.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.cloud_upload_rounded,
+                          color: AppTheme.brandGold,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Select Target Event Album',
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Direct upload to: /api/v1/studio/events/<slug>/photos/upload/',
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Custom Slug input field
+                  TextField(
+                    controller: slugController,
+                    decoration: InputDecoration(
+                      labelText: 'Event Slug *',
+                      hintText: 'e.g. wedding-2025-john-sarah',
+                      prefixIcon: const Icon(Icons.link_rounded),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.check_circle_rounded, color: AppTheme.emeraldGreen),
+                        onPressed: () {
+                          final typed = slugController.text.trim();
+                          if (typed.isNotEmpty) {
+                            provider.setSelectedSlug(typed);
+                            Navigator.of(ctx).pop();
+                          }
+                        },
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  if (publicAlbums.isNotEmpty) ...[
+                    Text(
+                      'Or Select From Studio Albums:',
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 260),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: publicAlbums.length,
+                        itemBuilder: (ctx, idx) {
+                          final album = publicAlbums[idx];
+                          final isSelected = provider.selectedSlug == album.slug;
+
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            color: isSelected
+                                ? scheme.primaryContainer.withValues(alpha: 0.6)
+                                : scheme.surfaceContainerLow,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                color: isSelected
+                                    ? scheme.primary
+                                    : scheme.outlineVariant,
+                                width: isSelected ? 2 : 1,
+                              ),
+                            ),
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(
+                                Icons.folder_special_rounded,
+                                color: isSelected ? scheme.primary : AppTheme.brandGold,
+                              ),
+                              title: Text(
+                                album.displayName,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: isSelected
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurface,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Slug: ${album.slug} · Photos: ${album.photoCount}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              trailing: isSelected
+                                  ? Icon(Icons.check_circle_rounded, color: scheme.primary)
+                                  : const Icon(Icons.chevron_right_rounded),
+                              onTap: () {
+                                provider.setSelectedAlbum(album);
+                                Navigator.of(ctx).pop();
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: () {
+                        final typed = slugController.text.trim();
+                        if (typed.isNotEmpty) {
+                          provider.setSelectedSlug(typed);
+                          Navigator.of(ctx).pop();
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter or select an event slug.'),
+                            ),
+                          );
+                        }
+                      },
+                      child: const Text('Confirm Target Event Album'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
 

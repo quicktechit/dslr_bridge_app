@@ -107,12 +107,12 @@ class PhotoRepository {
     );
   }
 
-  /// Photos assigned to a specific album.
+  /// Photos assigned to a specific album (includes both local staged and remote API photos).
   Future<List<PhotoRecord>> photosForAlbum(int albumId) async {
     final db = await _helper.database;
     final rows = await db.query(
       _table,
-      where: "local_path != '' AND album_id = ?",
+      where: "(local_path != '' OR remote_id IS NOT NULL OR remote_thumbnail_url IS NOT NULL) AND album_id = ?",
       whereArgs: [albumId],
       orderBy: 'date_taken DESC, id DESC',
     );

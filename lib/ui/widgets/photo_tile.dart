@@ -197,18 +197,31 @@ class _Preview extends StatelessWidget {
     );
 
     final thumb = photo.thumbnailPath;
-    final String? path = thumb ??
-        (photo.canPreviewOriginal && photo.localPath.isNotEmpty
+    final String? path = (thumb != null && File(thumb).existsSync())
+        ? thumb
+        : (photo.canPreviewOriginal && photo.localPath.isNotEmpty && File(photo.localPath).existsSync()
             ? photo.localPath
             : null);
-    if (path == null) return placeholder;
 
-    return Image.file(
-      File(path),
-      fit: BoxFit.cover,
-      cacheWidth: 400,
-      errorBuilder: (context, error, stack) => placeholder,
-    );
+    if (path != null) {
+      return Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        cacheWidth: 400,
+        errorBuilder: (context, error, stack) => placeholder,
+      );
+    }
+
+    final remoteUrl = photo.remoteThumbnailUrl ?? photo.remotePreviewUrl;
+    if (remoteUrl != null && remoteUrl.trim().isNotEmpty) {
+      return Image.network(
+        remoteUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stack) => placeholder,
+      );
+    }
+
+    return placeholder;
   }
 }
 

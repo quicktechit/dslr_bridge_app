@@ -41,6 +41,8 @@ class DslrBridgeApp extends StatelessWidget {
             staging: deps.staging,
             library: deps.library,
             usb: deps.usb,
+            albumService: deps.albumProvider.albumService,
+            settings: deps.settings,
           ),
         ),
         ChangeNotifierProvider<PtpIpImportProvider>(
@@ -48,6 +50,8 @@ class DslrBridgeApp extends StatelessWidget {
             staging: deps.staging,
             library: deps.library,
             discovery: deps.ptpIpDiscovery,
+            albumService: deps.albumProvider.albumService,
+            settings: deps.settings,
           ),
         ),
         ChangeNotifierProvider<FtpReceiveProvider>(

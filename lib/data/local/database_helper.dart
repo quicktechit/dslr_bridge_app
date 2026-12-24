@@ -18,7 +18,7 @@ class DatabaseHelper {
     final path = p.join(dir, AppConstants.dbName);
     return openDatabase(
       path,
-      version: 2,
+      version: 5,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE albums (
@@ -27,7 +27,12 @@ class DatabaseHelper {
             date INTEGER NOT NULL,
             description TEXT,
             label TEXT,
-            created_at INTEGER NOT NULL
+            created_at INTEGER NOT NULL,
+            code TEXT,
+            remote_id TEXT,
+            slug TEXT,
+            venue TEXT,
+            cover_thumbnail_url TEXT
           )
         ''');
         await db.execute('''
@@ -43,7 +48,15 @@ class DatabaseHelper {
             dedup_key TEXT NOT NULL,
             error_message TEXT,
             created_at INTEGER NOT NULL,
-            album_id INTEGER
+            album_id INTEGER,
+            remote_id TEXT,
+            remote_thumbnail_url TEXT,
+            remote_preview_url TEXT,
+            width INTEGER,
+            height INTEGER,
+            is_cover INTEGER,
+            face_index_status TEXT,
+            faces_detected INTEGER
           )
         ''');
         await db.execute(
@@ -74,6 +87,51 @@ class DatabaseHelper {
           await db.execute(
             'CREATE INDEX IF NOT EXISTS idx_photos_album ON $photosTable(album_id)',
           );
+        }
+        if (oldVersion < 3) {
+          try {
+            await db.execute('ALTER TABLE albums ADD COLUMN code TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE albums ADD COLUMN remote_id TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE albums ADD COLUMN venue TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE albums ADD COLUMN cover_thumbnail_url TEXT');
+          } catch (_) {}
+        }
+        if (oldVersion < 4) {
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN remote_id TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN remote_thumbnail_url TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN remote_preview_url TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN width INTEGER');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN height INTEGER');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN is_cover INTEGER');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN face_index_status TEXT');
+          } catch (_) {}
+          try {
+            await db.execute('ALTER TABLE $photosTable ADD COLUMN faces_detected INTEGER');
+          } catch (_) {}
+        }
+        if (oldVersion < 5) {
+          try {
+            await db.execute('ALTER TABLE albums ADD COLUMN slug TEXT');
+          } catch (_) {}
         }
       },
     );

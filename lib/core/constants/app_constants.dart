@@ -1,3 +1,5 @@
+import '../../app/api_list.dart';
+
 /// App-wide constants. Values mirror the workflow document
 /// (PTP/IP port 15740, FTP port 2121, 2-3 parallel uploads, ...).
 class AppConstants {
@@ -6,7 +8,7 @@ class AppConstants {
   static const String appName = 'DSLR Bridge';
 
   // Backend API Base URL (configured developer-side)
-  static const String defaultBaseUrl = 'https://api.example.com';
+  static const String defaultBaseUrl = ApiList.baseUrl;
 
   // Camera protocols
   static const int ptpIpPort = 15740;

@@ -11,6 +11,8 @@ class UsbImportProvider extends CameraBrowserProvider {
     required super.staging,
     required super.library,
     required UsbCameraService usb,
+    super.albumService,
+    super.settings,
   })  : _usb = usb,
         super(source: PhotoSource.usb);
 

@@ -5,13 +5,14 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/album_record.dart';
+import '../../data/models/create_album_request.dart';
 import '../../providers/album_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/photo_library_provider.dart';
 import '../widgets/studio_dashboard.dart';
 import 'album_detail_screen.dart';
 
-class HomeTabContent extends StatefulWidget {
+class HomeTabContent extends StatelessWidget {
   const HomeTabContent({
     super.key,
     required this.onOpenScreen,
@@ -21,16 +22,13 @@ class HomeTabContent extends StatefulWidget {
   final ValueChanged<Widget> onOpenScreen;
   final VoidCallback onGoToProfile;
 
-  @override
-  State<HomeTabContent> createState() => _HomeTabContentState();
-}
-
-class _HomeTabContentState extends State<HomeTabContent> {
   void _showCreateAlbumModal(BuildContext context) {
     final nameController = TextEditingController();
+    final venueController = TextEditingController(text: 'Doha, Qatar');
     final descriptionController = TextEditingController();
-    DateTime selectedDate = DateTime.now();
-    String selectedLabel = 'Wedding';
+    final selectedDateNotifier = ValueNotifier<DateTime>(DateTime.now());
+    final selectedLabelNotifier = ValueNotifier<String>('Wedding');
+    final watermarkNotifier = ValueNotifier<bool>(true);
 
     final labelOptions = ['Wedding', 'Portrait', 'Event', 'Studio', 'Commercial', 'Nature', 'Other'];
 
@@ -45,72 +43,74 @@ class _HomeTabContentState extends State<HomeTabContent> {
         final scheme = Theme.of(context).colorScheme;
         final text = Theme.of(context).textTheme;
 
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Row(
                   children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: scheme.onSurfaceVariant.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.brandGold.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.create_new_folder_rounded,
+                        color: AppTheme.brandGold,
+                        size: 24,
                       ),
                     ),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.brandGold.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.create_new_folder_rounded,
-                            color: AppTheme.brandGold,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          'Create New Album',
-                          style: text.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    // Album Name Input
-                    TextField(
-                      controller: nameController,
-                      decoration: InputDecoration(
-                        labelText: 'Album Name *',
-                        hintText: 'e.g. John & Sarah Wedding',
-                        prefixIcon: const Icon(Icons.folder_outlined),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Create / Fetch Album (API)',
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                  ],
+                ),
+                const SizedBox(height: 20),
 
-                    // Event Date Picker
-                    InkWell(
+                // Album Name Input
+                TextField(
+                  controller: nameController,
+                  decoration: InputDecoration(
+                    labelText: 'Album Name *',
+                    hintText: 'e.g. John & Sarah Wedding',
+                    prefixIcon: const Icon(Icons.folder_outlined),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Event Date Picker
+                ValueListenableBuilder<DateTime>(
+                  valueListenable: selectedDateNotifier,
+                  builder: (context, selectedDate, _) {
+                    return InkWell(
                       onTap: () async {
                         final picked = await showDatePicker(
                           context: context,
@@ -119,9 +119,7 @@ class _HomeTabContentState extends State<HomeTabContent> {
                           lastDate: DateTime(2100),
                         );
                         if (picked != null) {
-                          setModalState(() {
-                            selectedDate = picked;
-                          });
+                          selectedDateNotifier.value = picked;
                         }
                       },
                       borderRadius: BorderRadius.circular(14),
@@ -139,7 +137,7 @@ class _HomeTabContentState extends State<HomeTabContent> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Shoot / Event Date',
+                                  'Event Date',
                                   style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                                 ),
                                 const SizedBox(height: 2),
@@ -154,16 +152,21 @@ class _HomeTabContentState extends State<HomeTabContent> {
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
 
-                    // Label / Category Selection
-                    Text(
-                      'Label / Category',
-                      style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
+                // Category Selection
+                Text(
+                  'Label / Category',
+                  style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                ValueListenableBuilder<String>(
+                  valueListenable: selectedLabelNotifier,
+                  builder: (context, selectedLabel, _) {
+                    return Wrap(
                       spacing: 8,
                       runSpacing: 4,
                       children: labelOptions.map((label) {
@@ -178,91 +181,139 @@ class _HomeTabContentState extends State<HomeTabContent> {
                           ),
                           onSelected: (selected) {
                             if (selected) {
-                              setModalState(() {
-                                selectedLabel = label;
-                              });
+                              selectedLabelNotifier.value = label;
                             }
                           },
                         );
                       }).toList(),
-                    ),
-                    const SizedBox(height: 16),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
 
-                    // Description Input
-                    TextField(
-                      controller: descriptionController,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        labelText: 'Description (Optional)',
-                        hintText: 'e.g. Reception & Ceremony RAW capture',
-                        prefixIcon: const Icon(Icons.notes_rounded),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                // Venue Input
+                TextField(
+                  controller: venueController,
+                  decoration: InputDecoration(
+                    labelText: 'Venue',
+                    hintText: 'e.g. Doha, Qatar',
+                    prefixIcon: const Icon(Icons.location_on_outlined),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Description Input
+                TextField(
+                  controller: descriptionController,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: 'Description (Optional)',
+                    hintText: 'e.g. RAW capture photoshoot',
+                    prefixIcon: const Icon(Icons.notes_rounded),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Watermark Switch
+                ValueListenableBuilder<bool>(
+                  valueListenable: watermarkNotifier,
+                  builder: (context, watermarkEnabled, _) {
+                    return SwitchListTile(
+                      value: watermarkEnabled,
+                      onChanged: (val) => watermarkNotifier.value = val,
+                      title: const Text('Enable Watermark', style: TextStyle(fontWeight: FontWeight.w600)),
+                      contentPadding: EdgeInsets.zero,
+                    );
+                  },
+                ),
+                const SizedBox(height: 20),
+
+                // Submit Button
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          final name = nameController.text.trim();
+                          if (name.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Please enter an album name')),
+                            );
+                            return;
+                          }
+
+                          final slug = name
+                              .toLowerCase()
+                              .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+                              .replaceAll(RegExp(r'^-+|-+$'), '');
+
+                          final date = selectedDateNotifier.value;
+                          final formattedDate =
+                              '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+                          final request = CreateAlbumRequest(
+                            slug: slug.isNotEmpty ? slug : 'album-${DateTime.now().millisecondsSinceEpoch}',
+                            nameEn: name,
+                            dateLabelEn: selectedLabelNotifier.value,
+                            venueEn: venueController.text.trim().isNotEmpty ? venueController.text.trim() : 'Doha, Qatar',
+                            eventDate: formattedDate,
+                            descriptionEn: descriptionController.text.trim(),
+                            watermarkEnabled: watermarkNotifier.value,
+                          );
+
+                          try {
+                            final created = await context.read<AlbumProvider>().createOrGetAlbum(request);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (created != null && context.mounted) {
+                              onOpenScreen(AlbumDetailScreen(album: created.toAlbumRecord()));
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error creating album: $e')),
+                              );
+                            }
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.brandGold,
+                          foregroundColor: AppTheme.darkWarmContrast,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.check_rounded),
+                        label: const Text(
+                          'Create via API',
+                          style: TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-
-                    // Actions
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: const Text('Cancel'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () async {
-                              final name = nameController.text.trim();
-                              if (name.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Please enter an album name')),
-                                );
-                                return;
-                              }
-                              final albumProv = context.read<AlbumProvider>();
-                              final created = await albumProv.createAlbum(
-                                name: name,
-                                date: selectedDate,
-                                description: descriptionController.text.trim(),
-                                label: selectedLabel,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (context.mounted) {
-                                widget.onOpenScreen(AlbumDetailScreen(album: created));
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.brandGold,
-                              foregroundColor: AppTheme.darkWarmContrast,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            icon: const Icon(Icons.check_rounded),
-                            label: const Text(
-                              'Create Album',
-                              style: TextStyle(fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
-              ),
-            );
-          },
+              ],
+            ),
+          ),
         );
       },
     );
@@ -303,7 +354,7 @@ class _HomeTabContentState extends State<HomeTabContent> {
                   ),
                 ),
                 TextButton(
-                  onPressed: widget.onGoToProfile,
+                  onPressed: onGoToProfile,
                   child: const Text('Log In', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ],
@@ -321,7 +372,7 @@ class _HomeTabContentState extends State<HomeTabContent> {
         ),
         const SizedBox(height: 24),
 
-        // Albums Section Title & Create Button
+        // Albums Section Title, Sync & Create Buttons
         Row(
           children: [
             Container(
@@ -345,6 +396,34 @@ class _HomeTabContentState extends State<HomeTabContent> {
               ),
             ),
             const Spacer(),
+            IconButton(
+              tooltip: 'Fetch Public Albums',
+              icon: albumProv.isRemoteLoading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync_rounded, size: 20),
+              onPressed: albumProv.isRemoteLoading
+                  ? null
+                  : () async {
+                      await albumProv.fetchPublicAlbums();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              albumProv.remoteError != null
+                                  ? 'Error fetching albums: ${albumProv.remoteError}'
+                                  : 'Public albums synced successfully (${albumProv.publicAlbums.length} found)',
+                            ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+            ),
+            const SizedBox(width: 4),
             ElevatedButton.icon(
               onPressed: () => _showCreateAlbumModal(context),
               style: ElevatedButton.styleFrom(
@@ -366,7 +445,7 @@ class _HomeTabContentState extends State<HomeTabContent> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Manage your client shoots. Open an album to tether cameras and import media.',
+          'Public client albums loaded live from backend API.',
           style: text.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
             height: 1.3,
@@ -397,20 +476,35 @@ class _HomeTabContentState extends State<HomeTabContent> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'No Albums Created Yet',
+                  'No Public Albums Found',
                   style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Create an album for your photoshoot to organize images and tether camera imports.',
+                  'Create an album via API or connect to network to fetch public client albums.',
                   textAlign: TextAlign.center,
                   style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: () => _showCreateAlbumModal(context),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Create Your First Album'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => albumProv.fetchPublicAlbums(),
+                      icon: const Icon(Icons.sync_rounded),
+                      label: const Text('Refresh API'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: () => _showCreateAlbumModal(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.brandGold,
+                        foregroundColor: AppTheme.darkWarmContrast,
+                      ),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Create Album'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -419,7 +513,7 @@ class _HomeTabContentState extends State<HomeTabContent> {
           ...albums.map(
             (album) => _AlbumCard(
               album: album,
-              onTap: () => widget.onOpenScreen(AlbumDetailScreen(album: album)),
+              onTap: () => onOpenScreen(AlbumDetailScreen(album: album)),
             ),
           ),
         const SizedBox(height: 16),
@@ -506,13 +600,28 @@ class _AlbumCard extends StatelessWidget {
                           fit: BoxFit.cover,
                         ),
                       )
-                    : Center(
-                        child: Icon(
-                          Icons.photo_album_rounded,
-                          color: AppTheme.brandGold,
-                          size: 32,
-                        ),
-                      ),
+                    : (album.coverThumbnailUrl != null && album.coverThumbnailUrl!.trim().isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.network(
+                              album.coverThumbnailUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Center(
+                                child: Icon(
+                                  Icons.photo_album_rounded,
+                                  color: AppTheme.brandGold,
+                                  size: 32,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Center(
+                            child: Icon(
+                              Icons.photo_album_rounded,
+                              color: AppTheme.brandGold,
+                              size: 32,
+                            ),
+                          )),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -536,6 +645,24 @@ class _AlbumCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (album.code != null && album.code!.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              album.code!,
+                              style: text.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ),
+                        ],
                         const Spacer(),
                         Text(
                           formatDateTime(album.date),
@@ -579,6 +706,21 @@ class _AlbumCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (album.venue != null && album.venue!.isNotEmpty) ...[
+                          const SizedBox(width: 12),
+                          Icon(Icons.location_on_outlined, size: 14, color: scheme.onSurfaceVariant),
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(
+                              album.venue!,
+                              style: text.labelMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],

@@ -197,10 +197,13 @@ class UploadService {
   }
 
   Options _options(UploadConfig config) {
-    final token = config.token;
+    final token = config.token?.trim();
+    final authHeader = (token != null && token.isNotEmpty)
+        ? (token.toLowerCase().startsWith('bearer ') ? token : 'Bearer $token')
+        : null;
     return Options(
       headers: {
-        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+        if (authHeader != null) 'Authorization': authHeader,
       },
     );
   }

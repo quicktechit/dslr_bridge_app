@@ -1,5 +1,6 @@
 import '../local/database_helper.dart';
 import '../models/album_record.dart';
+import '../models/public_album.dart';
 
 class AlbumRepository {
   AlbumRepository(this._helper);
@@ -10,6 +11,34 @@ class AlbumRepository {
     final db = await _helper.database;
     final id = await db.insert('albums', album.toMap());
     return album.copyWith(id: id);
+  }
+
+  Future<AlbumRecord> syncPublicAlbum(PublicAlbum publicAlbum) async {
+    final db = await _helper.database;
+    List<Map<String, Object?>> rows = [];
+    if (publicAlbum.slug.isNotEmpty) {
+      rows = await db.query('albums', where: 'slug = ?', whereArgs: [publicAlbum.slug]);
+    }
+    if (rows.isEmpty && publicAlbum.id.isNotEmpty) {
+      rows = await db.query('albums', where: 'remote_id = ?', whereArgs: [publicAlbum.id]);
+    }
+    if (rows.isEmpty && publicAlbum.code.isNotEmpty) {
+      rows = await db.query('albums', where: 'code = ?', whereArgs: [publicAlbum.code]);
+    }
+    if (rows.isEmpty && publicAlbum.displayName.isNotEmpty) {
+      rows = await db.query('albums', where: 'name = ?', whereArgs: [publicAlbum.displayName]);
+    }
+
+    final record = publicAlbum.toAlbumRecord();
+    if (rows.isNotEmpty) {
+      final existingId = (rows.first['id'] as num).toInt();
+      final updated = record.copyWith(id: existingId);
+      await db.update('albums', updated.toMap(), where: 'id = ?', whereArgs: [existingId]);
+      return updated;
+    } else {
+      final id = await db.insert('albums', record.toMap());
+      return record.copyWith(id: id);
+    }
   }
 
   Future<List<AlbumRecord>> getAlbums() async {

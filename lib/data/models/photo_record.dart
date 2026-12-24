@@ -55,6 +55,14 @@ class PhotoRecord {
     this.errorMessage,
     required this.createdAt,
     this.albumId,
+    this.remoteId,
+    this.remoteThumbnailUrl,
+    this.remotePreviewUrl,
+    this.width,
+    this.height,
+    this.isCover = false,
+    this.faceIndexStatus,
+    this.facesDetected,
   });
 
   final int? id;
@@ -71,6 +79,16 @@ class PhotoRecord {
   final String? errorMessage;
   final DateTime createdAt;
   final int? albumId;
+
+  // Remote photo fields from API (/studio/events/ds/photos/)
+  final String? remoteId;
+  final String? remoteThumbnailUrl;
+  final String? remotePreviewUrl;
+  final int? width;
+  final int? height;
+  final bool isCover;
+  final String? faceIndexStatus;
+  final int? facesDetected;
 
   String get formatBadge => _badge(fileName);
   bool get isRaw => isRawFile(fileName);
@@ -89,6 +107,14 @@ class PhotoRecord {
     bool clearError = false,
     int? albumId,
     bool clearAlbum = false,
+    String? remoteId,
+    String? remoteThumbnailUrl,
+    String? remotePreviewUrl,
+    int? width,
+    int? height,
+    bool? isCover,
+    String? faceIndexStatus,
+    int? facesDetected,
   }) {
     return PhotoRecord(
       id: id ?? this.id,
@@ -103,6 +129,14 @@ class PhotoRecord {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       createdAt: createdAt,
       albumId: clearAlbum ? null : (albumId ?? this.albumId),
+      remoteId: remoteId ?? this.remoteId,
+      remoteThumbnailUrl: remoteThumbnailUrl ?? this.remoteThumbnailUrl,
+      remotePreviewUrl: remotePreviewUrl ?? this.remotePreviewUrl,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      isCover: isCover ?? this.isCover,
+      faceIndexStatus: faceIndexStatus ?? this.faceIndexStatus,
+      facesDetected: facesDetected ?? this.facesDetected,
     );
   }
 
@@ -119,6 +153,14 @@ class PhotoRecord {
         'error_message': errorMessage,
         'created_at': createdAt.millisecondsSinceEpoch,
         'album_id': albumId,
+        if (remoteId != null) 'remote_id': remoteId,
+        if (remoteThumbnailUrl != null) 'remote_thumbnail_url': remoteThumbnailUrl,
+        if (remotePreviewUrl != null) 'remote_preview_url': remotePreviewUrl,
+        if (width != null) 'width': width,
+        if (height != null) 'height': height,
+        'is_cover': isCover ? 1 : 0,
+        if (faceIndexStatus != null) 'face_index_status': faceIndexStatus,
+        if (facesDetected != null) 'faces_detected': facesDetected,
       };
 
   factory PhotoRecord.fromMap(Map<String, Object?> map) {
@@ -131,14 +173,22 @@ class PhotoRecord {
       dateTaken: DateTime.fromMillisecondsSinceEpoch(
         (map['date_taken'] as num).toInt(),
       ),
-      source: PhotoSource.fromDb(map['source'] as String),
-      status: PhotoStatus.fromDb(map['status'] as String),
-      dedupKey: map['dedup_key'] as String,
+      source: PhotoSource.fromDb((map['source'] as String?) ?? 'usb'),
+      status: PhotoStatus.fromDb((map['status'] as String?) ?? 'UPLOADED'),
+      dedupKey: (map['dedup_key'] as String?) ?? '',
       errorMessage: map['error_message'] as String?,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
-        (map['created_at'] as num).toInt(),
+        ((map['created_at'] as num?) ?? 0).toInt(),
       ),
       albumId: map['album_id'] as int?,
+      remoteId: map['remote_id'] as String?,
+      remoteThumbnailUrl: map['remote_thumbnail_url'] as String?,
+      remotePreviewUrl: map['remote_preview_url'] as String?,
+      width: (map['width'] as num?)?.toInt(),
+      height: (map['height'] as num?)?.toInt(),
+      isCover: map['is_cover'] == 1 || map['is_cover'] == true,
+      faceIndexStatus: map['face_index_status'] as String?,
+      facesDetected: (map['faces_detected'] as num?)?.toInt(),
     );
   }
 }

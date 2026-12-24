@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/app_constants.dart';
 import '../services/upload_service.dart';
 
-/// Persisted user settings: backend, upload mode and FTP credentials.
+/// Persisted user settings: upload mode and FTP credentials.
 class SettingsProvider extends ChangeNotifier {
   SettingsProvider(this._prefs) {
     var password = _prefs.getString(_kFtpPassword);
@@ -18,7 +18,6 @@ class SettingsProvider extends ChangeNotifier {
     _ftpPassword = password;
   }
 
-  static const _kBaseUrl = 'backend_base_url';
   static const _kToken = 'backend_token';
   static const _kMode = 'upload_mode';
   static const _kFtpUser = 'ftp_user';
@@ -28,7 +27,7 @@ class SettingsProvider extends ChangeNotifier {
   final SharedPreferences _prefs;
   late String _ftpPassword;
 
-  String get baseUrl => _prefs.getString(_kBaseUrl) ?? AppConstants.defaultBaseUrl;
+  String get baseUrl => AppConstants.defaultBaseUrl;
   String get token => _prefs.getString(_kToken) ?? '';
   UploadMode get uploadMode => UploadMode.fromName(_prefs.getString(_kMode));
 
@@ -49,10 +48,12 @@ class SettingsProvider extends ChangeNotifier {
         mode: uploadMode,
       );
 
+  Future<void> saveToken(String token) async {
+    await _prefs.setString(_kToken, token.trim());
+    notifyListeners();
+  }
+
   Future<void> saveBackend({String? baseUrl, required String token}) async {
-    if (baseUrl != null && baseUrl.trim().isNotEmpty) {
-      await _prefs.setString(_kBaseUrl, baseUrl.trim());
-    }
     await _prefs.setString(_kToken, token.trim());
     notifyListeners();
   }

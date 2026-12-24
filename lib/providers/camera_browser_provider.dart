@@ -1,19 +1,19 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/utils/error_text.dart';
+import '../data/models/album_record.dart';
 import '../data/models/photo_record.dart';
+import '../data/models/public_album.dart';
 import '../data/models/remote_camera_file.dart';
+import '../services/album_service.dart';
 import '../services/camera/camera_connection.dart';
 import '../services/staging_service.dart';
 import 'photo_library_provider.dart';
-
-
-
+import 'settings_provider.dart';
 
 enum CameraReadMode {
   /// Read all existing photos on the camera SD card + monitor for new shots.
@@ -23,7 +23,7 @@ enum CameraReadMode {
   liveOnly,
 }
 
-/// Shared "browse the camera card -> tick photos -> Import to App" logic used
+/// Shared "browse the camera card -> tick photos -> Import / Direct Server Upload" logic used
 /// by the USB and Wi-Fi (PTP/IP) screens. Subclasses only know how to open a
 /// [CameraConnection].
 class CameraBrowserProvider extends ChangeNotifier {
@@ -31,11 +31,16 @@ class CameraBrowserProvider extends ChangeNotifier {
     required this.staging,
     required this.library,
     required this.source,
-  });
+    AlbumService? albumService,
+    SettingsProvider? settings,
+  })  : _albumService = albumService,
+        _settings = settings;
 
   final StagingService staging;
   final PhotoLibraryProvider library;
   final PhotoSource source;
+  final AlbumService? _albumService;
+  final SettingsProvider? _settings;
 
   CameraConnection? _connection;
   List<RemoteCameraFile> _files = const [];
@@ -44,6 +49,7 @@ class CameraBrowserProvider extends ChangeNotifier {
   final Map<String, Future<Uint8List?>> _thumbFutures = {};
   final Map<String, Uint8List> _thumbBytes = {};
   final Set<String> _newFileIds = {};
+  final Set<String> _uploadedFileIds = {};
   final Set<String> _liveOnlyBaselineHandles = {};
 
   CameraReadMode _readMode = CameraReadMode.fullCard;
@@ -54,6 +60,10 @@ class CameraBrowserProvider extends ChangeNotifier {
   bool _polling = false;
   bool _autoImportLive = false;
   bool _releasePtpAfterCapture = false;
+
+  String? _selectedSlug;
+  PublicAlbum? _selectedAlbum;
+  bool _isDirectUploadMode = true;
 
   bool _busy = false;
   String? _status;
@@ -92,7 +102,39 @@ class CameraBrowserProvider extends ChangeNotifier {
   bool get autoImportLive => _autoImportLive;
   bool get releasePtpAfterCapture => _releasePtpAfterCapture;
   Set<String> get newFileIds => _newFileIds;
+  Set<String> get uploadedFileIds => _uploadedFileIds;
+  bool isUploaded(String id) => _uploadedFileIds.contains(id);
   bool get hasCompletedFullCardRead => _fullCardReadComplete;
+
+  String? get selectedSlug => _selectedSlug ?? _selectedAlbum?.slug;
+  PublicAlbum? get selectedAlbum => _selectedAlbum;
+  bool get isDirectUploadMode => _isDirectUploadMode;
+
+  void setDirectUploadMode(bool enable) {
+    _isDirectUploadMode = enable;
+    safeNotify();
+  }
+
+  void setSelectedSlug(String? slug, {bool notify = true}) {
+    _selectedSlug = slug?.trim();
+    if (notify) safeNotify();
+  }
+
+  void setSelectedAlbum(PublicAlbum? album, {bool notify = true}) {
+    _selectedAlbum = album;
+    if (album != null && album.slug.trim().isNotEmpty) {
+      _selectedSlug = album.slug.trim();
+    }
+    if (notify) safeNotify();
+  }
+
+  void setSelectedAlbumRecord(AlbumRecord album, {bool notify = true}) {
+    final effectiveSlug = (album.slug ?? album.code ?? album.name).trim();
+    if (effectiveSlug.isNotEmpty) {
+      _selectedSlug = effectiveSlug;
+    }
+    if (notify) safeNotify();
+  }
 
   void setReleasePtpAfterCapture(bool enable) {
     _releasePtpAfterCapture = enable;
@@ -319,7 +361,11 @@ class CameraBrowserProvider extends ChangeNotifier {
         safeNotify();
 
         if (_autoImportLive && !_importing) {
-          await _importFileList(newFiles, isLiveAutoImport: true);
+          if (_isDirectUploadMode) {
+            await _uploadFileListDirectlyToServer(newFiles, isLiveAutoImport: true);
+          } else {
+            await _importFileList(newFiles, isLiveAutoImport: true);
+          }
         }
 
         if (_releasePtpAfterCapture) {
@@ -335,13 +381,142 @@ class CameraBrowserProvider extends ChangeNotifier {
     }
   }
 
-  // ---- import -------------------------------------------------------------
+  // ---- import & direct server upload -------------------------------------
 
-  /// "Import to App": downloads the ticked files into the staging folder and
-  /// saves a STAGED record for each one.
-  Future<void> importSelected() async {
+  /// "Import to App" or "Upload to Server": handles downloading from camera and
+  /// uploading directly to server or saving locally based on [isDirectUploadMode].
+  Future<void> importSelected({String? targetSlug}) async {
     final targets = _files.where((f) => _selected.contains(f.id)).toList();
-    await _importFileList(targets);
+    if (targets.isEmpty) return;
+
+    if (_isDirectUploadMode) {
+      await uploadSelectedDirectlyToServer(targetSlug: targetSlug);
+    } else {
+      await _importFileList(targets);
+    }
+  }
+
+  /// Uploads selected photos directly to the server API:
+  /// POST `/api/v1/studio/events/<slug>/photos/upload/`
+  Future<void> uploadSelectedDirectlyToServer({
+    String? targetSlug,
+    int sortOrder = 0,
+    bool isCover = false,
+  }) async {
+    final targets = _files.where((f) => _selected.contains(f.id)).toList();
+    await _uploadFileListDirectlyToServer(
+      targets,
+      targetSlug: targetSlug,
+      sortOrder: sortOrder,
+      isCover: isCover,
+    );
+  }
+
+  Future<void> _uploadFileListDirectlyToServer(
+    List<RemoteCameraFile> targets, {
+    String? targetSlug,
+    bool isLiveAutoImport = false,
+    int sortOrder = 0,
+    bool isCover = false,
+  }) async {
+    final slug = (targetSlug ?? selectedSlug ?? '').trim();
+
+    if (slug.isEmpty) {
+      setError('Please select or enter an Event Album slug first.');
+      return;
+    }
+
+    final connection = _connection;
+    if (connection == null || _importing || targets.isEmpty) return;
+
+    _importing = true;
+    _importDone = 0;
+    _importTotal = targets.length;
+    _lastSummary = null;
+    _status = 'Uploading directly to server ($slug)...';
+    var uploadedCount = 0;
+    var failedCount = 0;
+    safeNotify();
+
+    final service = _albumService ?? AlbumService();
+    final token = _settings?.token;
+    final baseUrl = _settings?.baseUrl;
+
+    for (final file in targets) {
+      _currentFile = file.name;
+      _fileProgress = 0;
+      safeNotify();
+
+      File? tempFile;
+      try {
+        final tempDir = Directory.systemTemp;
+        final tempPath = '${tempDir.path}/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+        tempFile = File(tempPath);
+
+        // 1. Download photo from USB camera to temp file (progress: 0.0 -> 0.4)
+        await connection.downloadTo(
+          file,
+          tempPath,
+          onProgress: (received, total) {
+            final denominator = total > 0 ? total : file.size;
+            _fileProgress = denominator > 0 ? (received / denominator) * 0.4 : 0;
+            safeNotify();
+          },
+        );
+
+        _fileProgress = 0.4;
+        safeNotify();
+
+        // 2. Upload temp file directly to server endpoint POST /api/v1/studio/events/<slug>/photos/upload/ (progress: 0.4 -> 1.0)
+        await service.uploadPhotosToEvent(
+          slug: slug,
+          files: [tempFile],
+          baseUrl: baseUrl,
+          token: token,
+          sortOrder: sortOrder,
+          isCover: isCover,
+          onSendProgress: (sent, total) {
+            if (total > 0) {
+              _fileProgress = 0.4 + (sent / total) * 0.6;
+              safeNotify();
+            }
+          },
+        );
+
+        _uploadedFileIds.add(file.id);
+        uploadedCount++;
+      } catch (e) {
+        debugPrint('[CameraBrowserProvider] Direct upload failed for ${file.name}: $e');
+        failedCount++;
+      } finally {
+        if (tempFile != null) {
+          try {
+            if (await tempFile.exists()) await tempFile.delete();
+          } catch (_) {}
+        }
+      }
+      _importDone++;
+      safeNotify();
+    }
+
+    _importing = false;
+    _currentFile = null;
+    if (!isLiveAutoImport) {
+      _selected.clear();
+    }
+
+    final parts = <String>[
+      isLiveAutoImport
+          ? 'Live uploaded $uploadedCount photo${uploadedCount == 1 ? '' : 's'} directly to server ($slug)'
+          : 'Uploaded $uploadedCount photo${uploadedCount == 1 ? '' : 's'} directly to server ($slug)',
+      if (failedCount > 0) '$failedCount failed',
+    ];
+    _lastSummary = '${parts.join(', ')}.$postImportHint';
+
+    if (disconnectAfterImport) {
+      await _dropConnection();
+    }
+    safeNotify();
   }
 
   Future<void> _importFileList(
@@ -407,6 +582,7 @@ class CameraBrowserProvider extends ChangeNotifier {
           if (record == null) {
             duplicates++;
           } else {
+            _uploadedFileIds.add(file.id);
             imported++;
           }
         }

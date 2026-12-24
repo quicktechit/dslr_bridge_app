@@ -7,6 +7,7 @@ import '../providers/album_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/photo_library_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/album_service.dart';
 import '../services/auth_service.dart';
 import '../services/camera/ptp_ip/ptp_ip_discovery.dart';
 import '../services/camera/usb/usb_camera_service.dart';
@@ -64,7 +65,10 @@ class AppDependencies {
       prefs: prefs,
     );
 
-    final albumProvider = AlbumProvider(albumRepository, repository);
+    final albumProvider = AlbumProvider(
+      albumService: AlbumService(),
+      settings: settings,
+    );
 
     final deps = AppDependencies._(
       settings: settings,

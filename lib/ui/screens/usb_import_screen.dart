@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/models/album_record.dart';
 import '../../providers/camera_browser_provider.dart';
 import '../../providers/usb_import_provider.dart';
 import '../widgets/camera_grid_picker.dart';
@@ -8,7 +9,14 @@ import 'review_screen.dart';
 
 /// Option 1: USB-C / OTG + PTP/MTP.
 class UsbImportScreen extends StatefulWidget {
-  const UsbImportScreen({super.key});
+  const UsbImportScreen({
+    super.key,
+    this.album,
+    this.slug,
+  });
+
+  final AlbumRecord? album;
+  final String? slug;
 
   @override
   State<UsbImportScreen> createState() => _UsbImportScreenState();
@@ -21,6 +29,15 @@ class _UsbImportScreenState extends State<UsbImportScreen> {
   void initState() {
     super.initState();
     _provider = context.read<UsbImportProvider>();
+
+    final targetSlug = widget.slug ?? widget.album?.slug ?? widget.album?.code ?? widget.album?.name;
+    if (targetSlug != null && targetSlug.trim().isNotEmpty) {
+      _provider.setSelectedSlug(targetSlug.trim(), notify: false);
+    }
+    if (widget.album != null) {
+      _provider.setSelectedAlbumRecord(widget.album!, notify: false);
+    }
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_provider.isConnected && !_provider.busy && !_provider.hasCompletedFullCardRead && _provider.files.isEmpty) {
         _provider.scan();

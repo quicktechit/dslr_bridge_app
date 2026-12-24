@@ -2,13 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/models/album_record.dart';
 import '../../providers/ptp_ip_import_provider.dart';
 import '../widgets/camera_grid_picker.dart';
 import 'review_screen.dart';
 
 /// Option 2: Wi-Fi + PTP/IP (wireless pull).
 class WifiImportScreen extends StatefulWidget {
-  const WifiImportScreen({super.key});
+  const WifiImportScreen({
+    super.key,
+    this.album,
+    this.slug,
+  });
+
+  final AlbumRecord? album;
+  final String? slug;
 
   @override
   State<WifiImportScreen> createState() => _WifiImportScreenState();
@@ -22,6 +30,14 @@ class _WifiImportScreenState extends State<WifiImportScreen> {
   void initState() {
     super.initState();
     _provider = context.read<PtpIpImportProvider>();
+
+    final targetSlug = widget.slug ?? widget.album?.slug ?? widget.album?.code ?? widget.album?.name;
+    if (targetSlug != null && targetSlug.trim().isNotEmpty) {
+      _provider.setSelectedSlug(targetSlug.trim(), notify: false);
+    }
+    if (widget.album != null) {
+      _provider.setSelectedAlbumRecord(widget.album!, notify: false);
+    }
   }
 
   @override

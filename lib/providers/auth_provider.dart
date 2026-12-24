@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/models/cameraman_login.dart';
 import '../data/models/cameraman_profile.dart';
 import '../data/models/cameraman_register.dart';
 import '../services/auth_service.dart';
@@ -92,18 +93,17 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // --- DEMO MODE: Network API call commented out ---
-      // final loginData = CameramanLogin(username: username, password: password);
-      // final result = await _authService.login(loginData, baseUrl: effectiveBaseUrl);
+      final loginData = CameramanLogin(username: username, password: password);
+      final result = await _authService.login(loginData, baseUrl: effectiveBaseUrl);
 
-      _username = username.isNotEmpty ? username : 'khan';
-      _email = 'khan@studio.com';
-      _firstName = 'Khan';
-      _lastName = 'Cameraman';
-      _successMessage = 'Demo login successful!';
+      _username = result.username ?? username;
+      _email = result.email ?? _email ?? '$username@studio.com';
+      _firstName = result.firstName ?? _firstName;
+      _lastName = result.lastName ?? _lastName;
+      _successMessage = result.message ?? 'Login successful!';
 
-      const tokenToSave = 'demo_token_12345';
-      await _settings.saveBackend(baseUrl: effectiveBaseUrl, token: tokenToSave);
+      final tokenToSave = result.token ?? 'session_token';
+      await _settings.saveToken(tokenToSave);
 
       // Persist user profile details
       final prefs = _prefs ?? await SharedPreferences.getInstance();
@@ -127,6 +127,11 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return true;
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
       _errorMessage = 'An unexpected error occurred: ${e.toString()}';
       _isLoading = false;
@@ -148,17 +153,16 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // --- DEMO MODE: Network API call commented out ---
-      // final result = await _authService.register(registerData, baseUrl: effectiveBaseUrl);
+      final result = await _authService.register(registerData, baseUrl: effectiveBaseUrl);
 
-      _username = registerData.username;
-      _email = registerData.email;
-      _firstName = registerData.firstName;
-      _lastName = registerData.lastName;
-      _successMessage = 'Demo registration successful!';
+      _username = result.username ?? registerData.username;
+      _email = result.email ?? registerData.email;
+      _firstName = result.firstName ?? registerData.firstName;
+      _lastName = result.lastName ?? registerData.lastName;
+      _successMessage = result.message ?? 'Registration successful!';
 
-      const tokenToSave = 'demo_token_12345';
-      await _settings.saveBackend(baseUrl: effectiveBaseUrl, token: tokenToSave);
+      final tokenToSave = result.token ?? 'session_token';
+      await _settings.saveToken(tokenToSave);
 
       final prefs = _prefs ?? await SharedPreferences.getInstance();
       if (_username != null) await prefs.setString(_kUsername, _username!);
@@ -181,6 +185,11 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return true;
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
       _errorMessage = 'An unexpected error occurred: ${e.toString()}';
       _isLoading = false;
@@ -198,8 +207,8 @@ class AuthProvider extends ChangeNotifier {
     _errorMessage = null;
     _successMessage = null;
 
-    // Clear token in settings while preserving base URL
-    await _settings.saveBackend(baseUrl: _settings.baseUrl, token: '');
+    // Clear stored token
+    await _settings.saveToken('');
 
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.remove(_kUsername);
@@ -210,7 +219,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fetches profile data (Mocked for Demo Mode)
+  /// Fetches profile data from backend
   Future<bool> fetchProfile() async {
     if (!isLoggedIn) return false;
 
@@ -219,27 +228,25 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // --- DEMO MODE: Network API call commented out ---
-      // final fetchedProfile = await _authService.fetchProfile(
-      //   baseUrl: _settings.baseUrl,
-      //   token: _settings.token,
-      // );
-
-      _profile ??= CameramanProfile(
-        id: '1',
-        username: _username ?? 'khan',
-        email: _email ?? 'khan@studio.com',
-        firstName: _firstName ?? 'Khan',
-        lastName: _lastName ?? 'Cameraman',
-        fullName: displayName,
-        isActive: true,
-        isStaff: true,
-        dateJoined: DateTime.now(),
+      final fetchedProfile = await _authService.fetchProfile(
+        token: _settings.token,
+        baseUrl: _settings.baseUrl,
       );
+
+      _profile = fetchedProfile;
+      _username = fetchedProfile.username;
+      _email = fetchedProfile.email;
+      _firstName = fetchedProfile.firstName;
+      _lastName = fetchedProfile.lastName;
 
       _isLoading = false;
       notifyListeners();
       return true;
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
       _isLoading = false;
       notifyListeners();
@@ -247,7 +254,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Updates profile details (Mocked for Demo Mode)
+  /// Updates profile details
   Future<bool> updateProfile({
     String? firstName,
     String? lastName,
@@ -261,29 +268,32 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // --- DEMO MODE: Network API call commented out ---
-      // final updatedProfile = await _authService.updateProfile(
-      //   updateFields,
-      //   baseUrl: _settings.baseUrl,
-      //   token: _settings.token,
-      // );
+      final updateFields = <String, dynamic>{
+        if (firstName != null) 'first_name': firstName,
+        if (lastName != null) 'last_name': lastName,
+        if (email != null) 'email': email,
+      };
 
-      _firstName = firstName ?? _firstName;
-      _lastName = lastName ?? _lastName;
-      _email = email ?? _email;
-      if (_profile != null) {
-        _profile = _profile!.copyWith(
-          firstName: _firstName,
-          lastName: _lastName,
-          email: _email,
-          fullName: '${_firstName ?? ''} ${_lastName ?? ''}'.trim(),
-        );
-      }
-      _successMessage = 'Profile updated (Demo Mode)!';
+      final updatedProfile = await _authService.updateProfile(
+        updateFields,
+        token: _settings.token,
+        baseUrl: _settings.baseUrl,
+      );
+
+      _profile = updatedProfile;
+      _firstName = updatedProfile.firstName ?? firstName ?? _firstName;
+      _lastName = updatedProfile.lastName ?? lastName ?? _lastName;
+      _email = updatedProfile.email ?? email ?? _email;
+      _successMessage = 'Profile updated successfully!';
 
       _isLoading = false;
       notifyListeners();
       return true;
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
       _errorMessage = 'Failed to update profile';
       _isLoading = false;
