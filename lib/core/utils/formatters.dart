@@ -10,8 +10,22 @@ String formatBytes(int bytes) {
   return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[unit]}';
 }
 
-String formatDateTime(DateTime date) {
+String formatDateTime(DateTime? date) {
+  if (date == null) return '';
   String two(int n) => n.toString().padLeft(2, '0');
-  return '${date.year}-${two(date.month)}-${two(date.day)} '
-      '${two(date.hour)}:${two(date.minute)}';
+  final datePart = '${date.year}-${two(date.month)}-${two(date.day)}';
+
+  if (date.hour == 0 && date.minute == 0) {
+    return datePart;
+  }
+
+  return '$datePart ${two(date.hour)}:${two(date.minute)}';
+}
+
+/// Formats a DateTime as `DD/MM/YYYY, HH:mm:ss` matching local time
+String formatDateTimeFull(DateTime? date) {
+  if (date == null) return '';
+  final local = date.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(local.day)}/${two(local.month)}/${local.year}, ${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
 }

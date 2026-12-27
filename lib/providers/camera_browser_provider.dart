@@ -9,7 +9,7 @@ import '../data/models/album_record.dart';
 import '../data/models/photo_record.dart';
 import '../data/models/public_album.dart';
 import '../data/models/remote_camera_file.dart';
-import '../services/album_service.dart';
+import '../data/repositories/album_repository.dart';
 import '../services/camera/camera_connection.dart';
 import '../services/staging_service.dart';
 import 'photo_library_provider.dart';
@@ -31,15 +31,16 @@ class CameraBrowserProvider extends ChangeNotifier {
     required this.staging,
     required this.library,
     required this.source,
-    AlbumService? albumService,
+    AlbumRepository? albumRepository,
+    AlbumRepository? albumService,
     SettingsProvider? settings,
-  })  : _albumService = albumService,
+  })  : _albumRepository = albumRepository ?? albumService,
         _settings = settings;
 
   final StagingService staging;
   final PhotoLibraryProvider library;
   final PhotoSource source;
-  final AlbumService? _albumService;
+  final AlbumRepository? _albumRepository;
   final SettingsProvider? _settings;
 
   CameraConnection? _connection;
@@ -438,8 +439,7 @@ class CameraBrowserProvider extends ChangeNotifier {
     var failedCount = 0;
     safeNotify();
 
-    final service = _albumService ?? AlbumService();
-    final token = _settings?.token;
+    final repository = _albumRepository ?? AlbumRepository();
     final baseUrl = _settings?.baseUrl;
 
     for (final file in targets) {
@@ -468,11 +468,10 @@ class CameraBrowserProvider extends ChangeNotifier {
         safeNotify();
 
         // 2. Upload temp file directly to server endpoint POST /api/v1/studio/events/<slug>/photos/upload/ (progress: 0.4 -> 1.0)
-        await service.uploadPhotosToEvent(
+        await repository.uploadPhotosToEvent(
           slug: slug,
           files: [tempFile],
           baseUrl: baseUrl,
-          token: token,
           sortOrder: sortOrder,
           isCover: isCover,
           onSendProgress: (sent, total) {

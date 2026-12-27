@@ -8,7 +8,7 @@ import '../core/constants/app_constants.dart';
 import '../data/models/photo_record.dart';
 import '../data/repositories/photo_repository.dart';
 import '../services/connectivity_service.dart';
-import '../services/upload_service.dart';
+import '../data/repositories/upload_repository.dart';
 import 'photo_library_provider.dart';
 import 'settings_provider.dart';
 
@@ -26,7 +26,7 @@ class UploadProvider extends ChangeNotifier {
   final PhotoLibraryProvider library;
   final SettingsProvider settings;
   final PhotoRepository repository;
-  final UploadService service;
+  final UploadRepository service;
   final ConnectivityService connectivity;
 
   final Map<int, double> _progress = {};

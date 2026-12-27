@@ -154,3 +154,61 @@ class PublicAlbum {
     );
   }
 }
+
+/// Data model representing a paginated response of Public Albums from `/api/v1/public/albums/my-albums/`
+class PaginatedPublicAlbums {
+  const PaginatedPublicAlbums({
+    required this.count,
+    this.next,
+    this.previous,
+    required this.albums,
+  });
+
+  final int count;
+  final String? next;
+  final String? previous;
+  final List<PublicAlbum> albums;
+
+  bool get hasNext => next != null && next!.isNotEmpty;
+  bool get hasPrevious => previous != null && previous!.isNotEmpty;
+
+  factory PaginatedPublicAlbums.fromJson(dynamic json) {
+    if (json is Map<String, dynamic> || json is Map) {
+      final map = (json is Map<String, dynamic>)
+          ? json
+          : (json as Map).cast<String, dynamic>();
+      final rawResults = map['results'];
+      List<PublicAlbum> albumList = [];
+      if (rawResults is List) {
+        albumList = rawResults
+            .whereType<Map>()
+            .map((item) => PublicAlbum.fromJson(item.cast<String, dynamic>()))
+            .toList();
+      }
+      return PaginatedPublicAlbums(
+        count: (map['count'] as num?)?.toInt() ?? albumList.length,
+        next: map['next'] as String?,
+        previous: map['previous'] as String?,
+        albums: albumList,
+      );
+    } else if (json is List) {
+      final albumList = json
+          .whereType<Map>()
+          .map((item) => PublicAlbum.fromJson(item.cast<String, dynamic>()))
+          .toList();
+      return PaginatedPublicAlbums(
+        count: albumList.length,
+        albums: albumList,
+      );
+    }
+    return const PaginatedPublicAlbums(count: 0, albums: []);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'count': count,
+        'next': next,
+        'previous': previous,
+        'results': albums.map((a) => a.toJson()).toList(),
+      };
+}
+

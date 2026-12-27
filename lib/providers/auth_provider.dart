@@ -4,16 +4,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/models/cameraman_login.dart';
 import '../data/models/cameraman_profile.dart';
 import '../data/models/cameraman_register.dart';
-import '../services/auth_service.dart';
+import '../data/repositories/auth_repository.dart';
 import 'settings_provider.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({
     required SettingsProvider settings,
-    AuthService? authService,
+    AuthRepository? authRepository,
+    AuthRepository? authService,
     SharedPreferences? prefs,
   })  : _settings = settings,
-        _authService = authService ?? AuthService(),
+        _authRepository = authRepository ?? authService ?? AuthRepository(),
         _prefs = prefs {
     _loadStoredUser();
   }
@@ -24,7 +25,7 @@ class AuthProvider extends ChangeNotifier {
   static const _kLastName = 'auth_last_name';
 
   final SettingsProvider _settings;
-  final AuthService _authService;
+  final AuthRepository _authRepository;
   final SharedPreferences? _prefs;
 
   String? _username;
@@ -94,7 +95,7 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final loginData = CameramanLogin(username: username, password: password);
-      final result = await _authService.login(loginData, baseUrl: effectiveBaseUrl);
+      final result = await _authRepository.login(loginData, baseUrl: effectiveBaseUrl);
 
       _username = result.username ?? username;
       _email = result.email ?? _email ?? '$username@studio.com';
@@ -153,7 +154,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _authService.register(registerData, baseUrl: effectiveBaseUrl);
+      final result = await _authRepository.register(registerData, baseUrl: effectiveBaseUrl);
 
       _username = result.username ?? registerData.username;
       _email = result.email ?? registerData.email;
@@ -228,8 +229,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final fetchedProfile = await _authService.fetchProfile(
-        token: _settings.token,
+      final fetchedProfile = await _authRepository.fetchProfile(
         baseUrl: _settings.baseUrl,
       );
 
@@ -274,9 +274,8 @@ class AuthProvider extends ChangeNotifier {
         if (email != null) 'email': email,
       };
 
-      final updatedProfile = await _authService.updateProfile(
+      final updatedProfile = await _authRepository.updateProfile(
         updateFields,
-        token: _settings.token,
         baseUrl: _settings.baseUrl,
       );
 

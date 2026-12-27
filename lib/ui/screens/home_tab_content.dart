@@ -510,11 +510,18 @@ class HomeTabContent extends StatelessWidget {
             ),
           )
         else
-          ...albums.map(
-            (album) => _AlbumCard(
-              album: album,
-              onTap: () => onOpenScreen(AlbumDetailScreen(album: album)),
-            ),
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            itemCount: albums.length,
+            itemBuilder: (context, index) {
+              final album = albums[index];
+              return _AlbumCard(
+                album: album,
+                onTap: () => onOpenScreen(AlbumDetailScreen(album: album)),
+              );
+            },
           ),
         const SizedBox(height: 16),
 
@@ -570,7 +577,7 @@ class _AlbumCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: scheme.outlineVariant),
@@ -581,155 +588,158 @@ class _AlbumCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Row(
+          child: Column(
             children: [
-              // Cover Thumbnail or Folder Icon
-              Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-                ),
-                child: album.coverPhotoPath != null && File(album.coverPhotoPath!).existsSync()
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.file(
-                          File(album.coverPhotoPath!),
-                          fit: BoxFit.cover,
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.brandGold.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      album.label.toUpperCase(),
+                      style: text.labelSmall?.copyWith(
+                        color: AppTheme.brandGold,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
+                  if (album.code != null && album.code!.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        album.code!,
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 9,
                         ),
-                      )
-                    : (album.coverThumbnailUrl != null && album.coverThumbnailUrl!.trim().isNotEmpty
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Text(
+                    formatDateTime(album.date),
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 10,),
+              Row(
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+                    ),
+                    child: album.coverPhotoPath != null && File(album.coverPhotoPath!).existsSync()
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(14),
-                            child: Image.network(
-                              album.coverThumbnailUrl!,
+                            child: Image.file(
+                              File(album.coverPhotoPath!),
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Center(
+                            ),
+                          )
+                        : (album.coverThumbnailUrl != null && album.coverThumbnailUrl!.trim().isNotEmpty
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Image.network(
+                                  album.coverThumbnailUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Center(
+                                    child: Icon(
+                                      Icons.photo_album_rounded,
+                                      color: AppTheme.brandGold,
+                                      size: 32,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Center(
                                 child: Icon(
                                   Icons.photo_album_rounded,
                                   color: AppTheme.brandGold,
                                   size: 32,
                                 ),
-                              ),
-                            ),
-                          )
-                        : Center(
-                            child: Icon(
-                              Icons.photo_album_rounded,
-                              color: AppTheme.brandGold,
-                              size: 32,
-                            ),
-                          )),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                              )),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppTheme.brandGold.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
+                        Text(
+                          album.name,
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
-                          child: Text(
-                            album.label.toUpperCase(),
-                            style: text.labelSmall?.copyWith(
-                              color: AppTheme.brandGold,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 9,
-                            ),
-                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        if (album.code != null && album.code!.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(8),
+                        if (album.description.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            album.description,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
                             ),
-                            child: Text(
-                              album.code!,
-                              style: text.labelSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 9,
-                              ),
-                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
-                        const Spacer(),
-                        Text(
-                          formatDateTime(album.date),
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      album.name,
-                      style: text.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (album.description.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        album.description,
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(Icons.photo_library_outlined, size: 14, color: scheme.primary),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${album.photoCount} photos',
-                          style: text.labelMedium?.copyWith(
-                            color: scheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (album.venue != null && album.venue!.isNotEmpty) ...[
-                          const SizedBox(width: 12),
-                          Icon(Icons.location_on_outlined, size: 14, color: scheme.onSurfaceVariant),
-                          const SizedBox(width: 2),
-                          Expanded(
-                            child: Text(
-                              album.venue!,
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(Icons.photo_library_outlined, size: 14, color: scheme.primary),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${album.photoCount} photos',
                               style: text.labelMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w700,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
+                            if (album.venue != null && album.venue!.isNotEmpty) ...[
+                              const SizedBox(width: 12),
+                              Icon(Icons.location_on_outlined, size: 14, color: scheme.onSurfaceVariant),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  album.venue!,
+                                  style: text.labelMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
               ),
             ],
           ),

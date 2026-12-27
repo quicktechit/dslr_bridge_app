@@ -1,5 +1,4 @@
 import 'package:sqflite/sqflite.dart';
-
 import '../local/database_helper.dart';
 import '../models/photo_record.dart';
 

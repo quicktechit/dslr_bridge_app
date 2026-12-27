@@ -1,10 +1,9 @@
 import 'dart:io';
-
 import 'package:dio/dio.dart';
-
-import '../core/constants/app_constants.dart';
-import '../core/utils/file_types.dart';
-import '../data/models/photo_record.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/file_types.dart';
+import '../../services/api_service.dart';
+import '../models/photo_record.dart';
 
 enum UploadMode {
   /// Presigned URL for big files, multipart for small ones.
@@ -58,21 +57,18 @@ class UploadFailure implements Exception {
 /// * `PUT  <presigned url>`         -> raw bytes straight to S3/R2/GCS
 /// * `POST /uploads/{id}/confirm`
 /// * `POST /uploads` (multipart)    -> small-file fallback
-class UploadService {
-  UploadService()
-      : _api = Dio(
-          BaseOptions(
-            connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 30),
-          ),
-        ),
-        // Separate client: no auth header must leak to the storage provider.
+class UploadRepository {
+  UploadRepository({ApiService? apiService})
+      : _apiService = apiService ?? ApiService(),
+        // Separate client: no auth header must leak to storage provider
         _storage = Dio(
           BaseOptions(connectTimeout: const Duration(seconds: 20)),
         );
 
-  final Dio _api;
+  final ApiService _apiService;
   final Dio _storage;
+
+  ApiService get apiService => _apiService;
 
   Future<void> upload(
     PhotoRecord photo,
@@ -98,11 +94,11 @@ class UploadService {
         await _uploadMultipart(photo, config, onProgress, cancelToken);
       }
       onProgress(1);
-    } on DioException catch (e) {
-      if (CancelToken.isCancel(e)) {
+    } catch (e) {
+      if (e is DioException && CancelToken.isCancel(e)) {
         throw const UploadFailure('Cancelled', cancelled: true);
       }
-      throw UploadFailure(_describe(e));
+      throw UploadFailure(e.toString());
     }
   }
 
@@ -113,8 +109,8 @@ class UploadService {
     void Function(double) onProgress,
     CancelToken? cancelToken,
   ) async {
-    final presign = await _api.post<Map<String, dynamic>>(
-      _url(config, '/uploads/presign'),
+    final resData = await _apiService.post(
+      '/uploads/presign',
       data: {
         'fileName': photo.fileName,
         'fileSize': photo.fileSize,
@@ -123,11 +119,12 @@ class UploadService {
         'source': photo.source.dbValue,
         'dateTaken': photo.dateTaken.toIso8601String(),
       },
-      options: _options(config),
       cancelToken: cancelToken,
     );
 
-    final body = presign.data ?? const <String, dynamic>{};
+    final body = (resData is Map<String, dynamic>)
+        ? resData
+        : (resData is Map ? resData.cast<String, dynamic>() : const <String, dynamic>{});
     final uploadId = (body['uploadId'] ?? body['id'])?.toString();
     final url = (body['url'] ?? body['uploadUrl'])?.toString();
     if (uploadId == null || url == null) {
@@ -156,10 +153,9 @@ class UploadService {
       },
     );
 
-    await _api.post<void>(
-      _url(config, '/uploads/$uploadId/confirm'),
+    await _apiService.post(
+      '/uploads/$uploadId/confirm',
       data: {'fileSize': photo.fileSize, 'dedupKey': photo.dedupKey},
-      options: _options(config),
       cancelToken: cancelToken,
     );
   }
@@ -170,56 +166,21 @@ class UploadService {
     void Function(double) onProgress,
     CancelToken? cancelToken,
   ) async {
-    final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(
-        photo.localPath,
-        filename: photo.fileName,
-      ),
-      'dedupKey': photo.dedupKey,
-      'source': photo.source.dbValue,
-      'dateTaken': photo.dateTaken.toIso8601String(),
-    });
-
-    await _api.post<void>(
-      _url(config, '/uploads'),
-      data: form,
-      options: _options(config),
+    await _apiService.upload(
+      '/uploads',
+      singleFile: File(photo.localPath),
+      fileKey: 'file',
+      fields: {
+        'dedupKey': photo.dedupKey,
+        'source': photo.source.dbValue,
+        'dateTaken': photo.dateTaken.toIso8601String(),
+      },
       cancelToken: cancelToken,
       onSendProgress: (sent, total) {
         if (total > 0) onProgress(sent / total);
       },
     );
   }
-
-  String _url(UploadConfig config, String path) {
-    final base = config.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    return '$base$path';
-  }
-
-  Options _options(UploadConfig config) {
-    final token = config.token?.trim();
-    final authHeader = (token != null && token.isNotEmpty)
-        ? (token.toLowerCase().startsWith('bearer ') ? token : 'Bearer $token')
-        : null;
-    return Options(
-      headers: {
-        if (authHeader != null) 'Authorization': authHeader,
-      },
-    );
-  }
-
-  String _describe(DioException e) {
-    switch (e.type) {
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-        return 'The server took too long to respond.';
-      case DioExceptionType.connectionError:
-        return 'No connection to the server.';
-      case DioExceptionType.badResponse:
-        return 'Server error (HTTP ${e.response?.statusCode}).';
-      default:
-        return e.message ?? 'Upload failed.';
-    }
-  }
 }
+
+typedef UploadService = UploadRepository;

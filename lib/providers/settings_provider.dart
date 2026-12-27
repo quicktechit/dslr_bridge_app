@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/app_constants.dart';
-import '../services/upload_service.dart';
+import '../data/repositories/upload_repository.dart';
 
 /// Persisted user settings: upload mode and FTP credentials.
 class SettingsProvider extends ChangeNotifier {
