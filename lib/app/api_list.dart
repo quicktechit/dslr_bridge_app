@@ -3,8 +3,8 @@ class ApiList {
   ApiList._();
 
   /// Main Base URL for the backend API
-  static const String baseUrl = 'http://192.168.0.134:8000/api/v1';
-  // static const String baseUrl = 'https://dailyshoppingbackend.alabadan.com/api/v1';
+  // static const String baseUrl = 'http://192.168.0.134:8000/api/v1';
+  static const String baseUrl = 'https://dailyshoppingbackend.alabadan.com/api/v1';
 
   /// Studio Auth Login API endpoint path
   static const String studioAuthLogin = '/studio/auth/login/';
