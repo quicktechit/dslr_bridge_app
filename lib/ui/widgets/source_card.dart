@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 
 /// Big modern card on the home screen for an import method (USB, Wi-Fi, FTP).
 class SourceCard extends StatelessWidget {
