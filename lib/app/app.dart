@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_constants.dart';
@@ -12,6 +12,7 @@ import '../providers/settings_provider.dart';
 import '../providers/upload_provider.dart';
 import '../providers/usb_import_provider.dart';
 import '../ui/auth_gate.dart';
+import '../ui/screens/splash_screen.dart';
 import 'app_dependencies.dart';
 
 class DslrBridgeApp extends StatelessWidget {
@@ -69,8 +70,8 @@ class DslrBridgeApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
-        themeMode: ThemeMode.system,
-        home: const AuthGate(),
+        themeMode: ThemeMode.light,
+        home: const SplashScreen(next: AuthGate()),
       ),
     );
   }

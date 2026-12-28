@@ -69,9 +69,31 @@ class StandardDriver extends CameraDriver {
   StandardDriver(super.command);
 }
 
-/// Nikon: only listens. Nothing is sent to the camera until it reports a shot.
+/// Nikon: listens for USB interrupt events and polls OP_NIKON_GET_EVENT (0x90C7).
 class NikonDriver extends CameraDriver {
   NikonDriver(super.command);
+
+  @override
+  Future<void> start() async {
+    // Poll OP_NIKON_GET_EVENT (0x90C7) as a backup to USB interrupt events.
+    pollEvery(const Duration(milliseconds: 1000), _readNikonEvents);
+  }
+
+  Future<void> _readNikonEvents() async {
+    final reply = await command(0x90C7, []);
+    final data = reply.data;
+    if (!reply.ok || data == null || data.length < 2) return;
+    final view = ByteData.sublistView(data);
+    final count = view.getUint16(0, Endian.little);
+    var offset = 2;
+    for (var i = 0; i < count; i++) {
+      if (offset + 6 > data.length) break;
+      final code = view.getUint16(offset, Endian.little);
+      final param = view.getUint32(offset + 2, Endian.little);
+      onEvent(code, [param]);
+      offset += 6;
+    }
+  }
 }
 
 class CanonEosDriver extends CameraDriver {

@@ -22,6 +22,7 @@ dependencies:
   # Networking
   dio: ^5.9.0
   connectivity_plus: ^6.1.5
+  cached_network_image: ^3.4.1
 
   # Platform helpers
   wakelock_plus: ^1.3.2
@@ -37,3 +38,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/image/
+    - assets/splash/

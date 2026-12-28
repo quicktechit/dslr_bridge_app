@@ -5,7 +5,7 @@ import '../../app/api_list.dart';
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'DSLR Bridge';
+  static const String appName = 'Suhail Photography';
 
   // Backend API Base URL (configured developer-side)
   static const String defaultBaseUrl = ApiList.baseUrl;

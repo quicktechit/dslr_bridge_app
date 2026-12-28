@@ -1,5 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -657,10 +658,20 @@ class _AlbumCard extends StatelessWidget {
                         : (album.coverThumbnailUrl != null && album.coverThumbnailUrl!.trim().isNotEmpty
                             ? ClipRRect(
                                 borderRadius: BorderRadius.circular(14),
-                                child: Image.network(
-                                  album.coverThumbnailUrl!,
+                                child: CachedNetworkImage(
+                                  imageUrl: album.coverThumbnailUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Center(
+                                  placeholder: (_, __) => Container(
+                                    color: scheme.surfaceContainerHigh,
+                                    child: const Center(
+                                      child: SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      ),
+                                    ),
+                                  ),
+                                  errorWidget: (_, __, ___) => Center(
                                     child: Icon(
                                       Icons.photo_album_rounded,
                                       color: AppTheme.brandGold,

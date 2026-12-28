@@ -73,6 +73,7 @@ class PtpCamera implements CameraConnection {
     int op,
     List<int> params, {
     String? saveToPath,
+    Uint8List? payload,
     TransferProgress? onProgress,
     bool priority = true,
   }) {
@@ -81,6 +82,7 @@ class PtpCamera implements CameraConnection {
         op,
         params,
         saveToPath: saveToPath,
+        payload: payload,
         onProgress: onProgress,
       ),
       priority: priority,
@@ -88,8 +90,13 @@ class PtpCamera implements CameraConnection {
   }
 
   /// One raw command through the same queue, for brand-specific drivers.
-  Future<PtpResult> command(int op, List<int> params, {String? saveToPath}) =>
-      _transact(op, params, saveToPath: saveToPath);
+  Future<PtpResult> command(
+    int op,
+    List<int> params, {
+    String? saveToPath,
+    Uint8List? payload,
+  }) =>
+      _transact(op, params, saveToPath: saveToPath, payload: payload);
 
   Future<Uint8List> _dataOf(
     int op,
@@ -137,7 +144,7 @@ class PtpCamera implements CameraConnection {
 
   @override
   Future<List<RemoteCameraFile>> listFiles({
-    void Function(int done, int total)? onProgress,
+    void Function(int done, int total, List<RemoteCameraFile> currentFiles)? onProgress,
   }) async {
     List<int> handles;
     try {
@@ -157,7 +164,7 @@ class PtpCamera implements CameraConnection {
     }
 
     final files = <RemoteCameraFile>[];
-    for (var i = 0; i < handles.length; i++) {
+    for (var i = handles.length - 1; i >= 0; i--) {
       try {
         final info = parseObjectInfo(
           await _dataOf(PtpOp.getObjectInfo, [handles[i]], 'GetObjectInfo'),
@@ -175,7 +182,7 @@ class PtpCamera implements CameraConnection {
       } on PtpException {
         // Skip objects the camera refuses to describe.
       }
-      onProgress?.call(i + 1, handles.length);
+      onProgress?.call(handles.length - i, handles.length, List.unmodifiable(files));
     }
 
     files.sort((a, b) => b.effectiveDate.compareTo(a.effectiveDate));

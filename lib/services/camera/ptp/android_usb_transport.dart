@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dslr_bridge/services/camera/usb/usb_channel.dart';
 
 import '../ptp/ptp_transport.dart';
@@ -15,11 +17,17 @@ class AndroidUsbTransport implements PtpTransport {
     int opCode,
     List<int> params, {
     String? saveToPath,
+    Uint8List? payload,
     TransferProgress? onProgress,
   }) async {
     _usb.onProgress = onProgress;
     try {
-      return await _usb.transact(opCode, params, saveToPath: saveToPath);
+      return await _usb.transact(
+        opCode,
+        params,
+        saveToPath: saveToPath,
+        payload: payload,
+      );
     } finally {
       _usb.onProgress = null;
     }

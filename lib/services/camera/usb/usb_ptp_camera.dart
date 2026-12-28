@@ -39,6 +39,9 @@ class UsbPtpCamera extends PtpCamera implements CameraEventSource {
   int _sequence = 0;
   bool _closed = false;
 
+  bool _appModeEnabled = true;
+  bool get appModeEnabled => _appModeEnabled;
+
   @override
   Stream<int> get objectAdded => _added.stream;
 
@@ -62,6 +65,44 @@ class UsbPtpCamera extends PtpCamera implements CameraEventSource {
     await _configureCameraLcdPlayback();
   }
 
+  Future<bool> setApplicationMode(bool enabled) async {
+    if (vendorId == 0x04B0) {
+      final ok = await setNikonApplicationMode(enabled);
+      if (ok) _appModeEnabled = enabled;
+      return _appModeEnabled;
+    }
+    return enabled;
+  }
+
+  Future<bool> setNikonApplicationMode(bool enabled) async {
+    final value = enabled ? 1 : 0;
+    try {
+      // 1. Inspect GetDevicePropDesc (0x1014) to match the camera's exact dataType width.
+      final descResp = await command(0x1014, [0xD1F0]);
+      Uint8List payload;
+      if (descResp.ok && descResp.data != null && descResp.data!.length >= 5) {
+        final data = descResp.data!;
+        final bd = ByteData.sublistView(data);
+        final dataType = bd.getUint16(2, Endian.little);
+        if (dataType == 0x0003 || dataType == 0x0004) {
+          payload = Uint8List(2)..buffer.asByteData().setUint16(0, value, Endian.little);
+        } else if (dataType == 0x0005 || dataType == 0x0006) {
+          payload = Uint8List(4)..buffer.asByteData().setUint32(0, value, Endian.little);
+        } else {
+          payload = Uint8List.fromList([value]);
+        }
+      } else {
+        payload = Uint8List.fromList([value]);
+      }
+
+      // 2. Set property value (0x1016)
+      final resp = await command(0x1016, [0xD1F0], payload: payload);
+      return resp.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _configureCameraLcdPlayback() async {
     try {
       if (vendorId == 0x04A9) {
@@ -70,6 +111,16 @@ class UsbPtpCamera extends PtpCamera implements CameraEventSource {
       } else if (vendorId == 0x054C) {
         // Sony PC Remote Save Destination: 2 = Card, 3 = PC + Card
         await command(0x9202, [0xD215, 3]);
+      } else if (vendorId == 0x04B0) {
+        // Nikon: 0x90C2 (ChangeCameraMode) -> 0 = Camera mode (physical controls active)
+        await command(0x90C2, [0]);
+        // Set RecordingMedia to Card (0xD10B = 0)
+        try {
+          await command(0x1016, [0xD10B], payload: Uint8List.fromList([0]));
+        } catch (_) {}
+        // Set ApplicationMode 0xD1F0 = 1 (Keeps camera LCD screen review & playback active!)
+        final success = await setNikonApplicationMode(true);
+        _appModeEnabled = success;
       }
     } catch (_) {
       // Camera may not allow property set or may already be set in hardware menu.
@@ -135,7 +186,7 @@ class UsbPtpCamera extends PtpCamera implements CameraEventSource {
 
   @override
   Future<List<RemoteCameraFile>> listFiles({
-    void Function(int done, int total)? onProgress,
+    void Function(int done, int total, List<RemoteCameraFile> currentFiles)? onProgress,
   }) async {
     try {
       return await super.listFiles(onProgress: onProgress);

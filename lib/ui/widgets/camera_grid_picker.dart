@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -22,18 +22,14 @@ class CameraGridPicker extends StatelessWidget {
     final files = provider.files;
     final scheme = Theme.of(context).colorScheme;
 
-    if (provider.busy) {
-      return _Loading(provider: provider);
-    }
-
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
             border: Border(
-              bottom: BorderSide(color: scheme.outlineVariant, width: 1),
+              bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5), width: 1),
             ),
           ),
           child: Column(
@@ -41,43 +37,53 @@ class CameraGridPicker extends StatelessWidget {
               // Target Event Album Bar
               InkWell(
                 onTap: provider.importing ? null : () => _showAlbumSelectionSheet(context, provider),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
-                        ? AppTheme.brandGold.withValues(alpha: 0.15)
-                        : scheme.errorContainer.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(12),
+                        ? AppTheme.brandGold.withValues(alpha: 0.12)
+                        : scheme.errorContainer.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
-                          ? AppTheme.brandGold.withValues(alpha: 0.5)
-                          : scheme.error.withValues(alpha: 0.5),
+                          ? AppTheme.brandGold.withValues(alpha: 0.4)
+                          : scheme.error.withValues(alpha: 0.4),
                     ),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.cloud_upload_rounded,
-                        size: 20,
-                        color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
-                            ? AppTheme.brandGold
-                            : scheme.error,
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                              ? AppTheme.brandGold.withValues(alpha: 0.2)
+                              : scheme.error.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          Icons.cloud_upload_rounded,
+                          size: 18,
+                          color: provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
+                              ? AppTheme.brandGold
+                              : scheme.error,
+                        ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Target Server Event Album',
+                              'TARGET SERVER EVENT ALBUM',
                               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                     color: scheme.onSurfaceVariant,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 9,
+                                    letterSpacing: 0.5,
                                   ),
                             ),
+                            const SizedBox(height: 1),
                             Text(
                               provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
                                   ? (provider.selectedAlbum != null
@@ -96,7 +102,7 @@ class CameraGridPicker extends StatelessWidget {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: scheme.surface,
                           borderRadius: BorderRadius.circular(8),
@@ -106,24 +112,25 @@ class CameraGridPicker extends StatelessWidget {
                           provider.selectedSlug != null && provider.selectedSlug!.isNotEmpty
                               ? 'Change'
                               : 'Select',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.15),
+                      color: scheme.primary.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.camera_alt_rounded, size: 18, color: scheme.primary),
+                    child: Icon(Icons.camera_alt_rounded, size: 16, color: scheme.primary),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,117 +138,106 @@ class CameraGridPicker extends StatelessWidget {
                         Text(
                           provider.connectionLabel ?? 'Connected Camera',
                           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
                               ),
                         ),
                         Text(
-                          provider.readMode == CameraReadMode.liveOnly
-                              ? '${files.length} live shots captured'
+                          provider.busy && provider.listTotal > 0
+                              ? 'Reading card (${provider.listDone}/${provider.listTotal}) · ${files.length} loaded'
                               : '${files.length} photos on card',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
+                                fontSize: 11,
                               ),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Camera LCD Preview Help',
-                    icon: const Icon(Icons.help_outline_rounded),
-                    onPressed: () => _showCameraPreviewHelp(context),
-                  ),
-                  IconButton(
-                    tooltip: 'Reload card',
-                    icon: const Icon(Icons.refresh_rounded),
-                    onPressed: provider.importing ? null : () => provider.loadFiles(force: true),
-                  ),
-                  TextButton.icon(
-                    onPressed: provider.importing || files.isEmpty
-                        ? null
-                        : provider.selectAll,
-                    icon: Icon(
-                      provider.selectedCount == files.length && files.isNotEmpty
-                          ? Icons.deselect_rounded
-                          : Icons.select_all_rounded,
-                      size: 18,
-                    ),
-                    label: Text(
-                      provider.selectedCount == files.length && files.isNotEmpty
-                          ? 'Deselect'
-                          : 'Select all',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: AppTheme.emeraldGreen.withValues(alpha: 0.15),
+                      color: AppTheme.emeraldGreen.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: AppTheme.emeraldGreen.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 8,
-                          height: 8,
+                          width: 6,
+                          height: 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppTheme.emeraldGreen,
                             boxShadow: [
                               BoxShadow(
                                 color: AppTheme.emeraldGreen.withValues(alpha: 0.8),
-                                blurRadius: 6,
+                                blurRadius: 4,
                                 spreadRadius: 1,
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         Text(
-                          'Live Tether Active',
+                          'Live',
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                 color: AppTheme.emeraldGreen,
                                 fontWeight: FontWeight.w800,
+                                fontSize: 10,
                               ),
                         ),
                       ],
                     ),
                   ),
-                  const Spacer(),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Camera Preview Guide',
+                    icon: const Icon(Icons.help_outline_rounded, size: 18),
+                    onPressed: () => _showCameraPreviewHelp(context),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Reload card',
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    onPressed: provider.importing ? null : () => provider.loadFiles(force: true),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       visualDensity: VisualDensity.compact,
                     ),
-                    onPressed: provider.importing ? null : () => provider.disconnect(),
-                    icon: const Icon(Icons.screen_rotation_rounded, size: 14, color: AppTheme.brandGold),
-                    label: const Text(
-                      'Release PTP for Camera Playback',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+                    onPressed: provider.importing || files.isEmpty
+                        ? null
+                        : provider.selectAll,
+                    child: Text(
+                      provider.selectedCount == files.length && files.isNotEmpty
+                          ? 'Deselect'
+                          : 'Select all',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Row(
                 children: [
                   Text(
-                    'Auto-import',
+                    provider.isDirectUploadMode ? 'Auto-upload live shots to server' : 'Auto-import live shots to app',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w700,
+                          color: scheme.onSurfaceVariant,
                         ),
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 4),
                   SizedBox(
-                    height: 24,
+                    height: 20,
                     child: Transform.scale(
-                      scale: 0.7,
+                      scale: 0.65,
                       child: Switch(
                         value: provider.autoImportLive,
                         onChanged: provider.importing
@@ -250,99 +246,67 @@ class CameraGridPicker extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  Text(
-                    'Release PTP after shot',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  const SizedBox(width: 2),
-                  SizedBox(
-                    height: 24,
-                    child: Transform.scale(
-                      scale: 0.7,
-                      child: Switch(
-                        value: provider.releasePtpAfterCapture,
-                        onChanged: provider.importing
-                            ? null
-                            : (val) => provider.setReleasePtpAfterCapture(val),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: SegmentedButton<CameraReadMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: CameraReadMode.fullCard,
-                          icon: Icon(Icons.grid_on_rounded, size: 16),
-                          label: Text('Full Card Read', style: TextStyle(fontSize: 11)),
-                        ),
-                        ButtonSegment(
-                          value: CameraReadMode.liveOnly,
-                          icon: Icon(Icons.bolt_rounded, size: 16),
-                          label: Text('Live Capture Only', style: TextStyle(fontSize: 11)),
-                        ),
-                      ],
-                      selected: {provider.readMode},
-                      onSelectionChanged: (set) {
-                        if (set.isNotEmpty) {
-                          provider.setReadMode(set.first);
-                        }
-                      },
-                    ),
-                  ),
                 ],
               ),
             ],
           ),
         ),
+        if (provider.busy)
+          LinearProgressIndicator(
+            value: provider.listTotal > 0 ? provider.listDone / provider.listTotal : null,
+            minHeight: 3,
+            backgroundColor: scheme.surfaceContainerHigh,
+            color: AppTheme.brandGold,
+          ),
         Expanded(
           child: files.isEmpty
               ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        provider.readMode == CameraReadMode.liveOnly
-                            ? Icons.bolt_rounded
-                            : Icons.photo_library_outlined,
-                        size: 64,
-                        color: provider.readMode == CameraReadMode.liveOnly
-                            ? AppTheme.emeraldGreen
-                            : scheme.outline,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        provider.readMode == CameraReadMode.liveOnly
-                            ? 'Live Capture Mode Active'
-                            : 'No photos found on the camera card.',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                      const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Text(
-                          provider.readMode == CameraReadMode.liveOnly
-                              ? 'Take a photo on your camera. It will appear on screen instantly!'
-                              : 'Connect a camera card with photos or switch to Live Capture mode.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: scheme.onSurfaceVariant),
+                      if (provider.busy) ...[
+                        const SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: AppTheme.brandGold,
+                          ),
                         ),
-                      ),
-                      if (provider.readMode == CameraReadMode.liveOnly) ...[
                         const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          onPressed: () => provider.setReadMode(CameraReadMode.fullCard),
-                          icon: const Icon(Icons.grid_on_rounded),
-                          label: const Text('Load All Card Photos'),
+                        Text(
+                          provider.status ?? 'Reading camera card...',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Photos will appear one by one as they load...',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                        ),
+                      ] else ...[
+                        Icon(
+                          Icons.photo_library_outlined,
+                          size: 64,
+                          color: scheme.outline,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No photos found on the camera card.',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            'Ensure your camera card has photos or take a new shot with your camera.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
                         ),
                       ],
                     ],
@@ -423,57 +387,6 @@ class CameraGridPicker extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading({required this.provider});
-
-  final CameraBrowserProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    final total = provider.listTotal;
-    final scheme = Theme.of(context).colorScheme;
-
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        margin: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 56,
-              height: 56,
-              child: CircularProgressIndicator(
-                value: total > 0 ? provider.listDone / total : null,
-                strokeWidth: 4,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              provider.status ?? 'Scanning camera memory...',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            if (total > 0) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Read ${provider.listDone} of $total objects',
-                style: TextStyle(color: scheme.onSurfaceVariant),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
@@ -626,18 +539,9 @@ class _CameraTileState extends State<_CameraTile> {
                         gaplessPlayback: true,
                       );
                     }
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      );
-                    }
                     return Icon(
                       isRaw ? Icons.raw_on_rounded : Icons.image_outlined,
-                      color: scheme.onSurfaceVariant,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
                       size: 32,
                     );
                   },

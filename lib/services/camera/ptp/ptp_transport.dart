@@ -42,6 +42,7 @@ abstract class PtpTransport {
     int opCode,
     List<int> params, {
     String? saveToPath,
+    Uint8List? payload,
     TransferProgress? onProgress,
   });
 

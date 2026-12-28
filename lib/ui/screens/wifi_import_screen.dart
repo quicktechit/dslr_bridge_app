@@ -1,11 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/models/album_record.dart';
 import '../../providers/ptp_ip_import_provider.dart';
 import '../widgets/camera_grid_picker.dart';
-import 'review_screen.dart';
 
 /// Option 2: Wi-Fi + PTP/IP (wireless pull).
 class WifiImportScreen extends StatefulWidget {
@@ -123,12 +122,6 @@ class _WifiImportScreenState extends State<WifiImportScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const ReviewScreen()),
-                  ),
-                  child: const Text('Review Grid'),
                 ),
               ],
             ),

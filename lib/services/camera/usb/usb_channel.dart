@@ -96,11 +96,13 @@ class UsbChannel {
     int opCode,
     List<int> params, {
     String? saveToPath,
+    Uint8List? payload,
   }) async {
     final map = await _channel.invokeMapMethod<String, dynamic>('transact', {
       'opCode': opCode,
       'params': params,
       'saveToPath': saveToPath,
+      'payload': payload,
     });
     if (map == null) throw PlatformException(code: 'EMPTY', message: 'No reply');
     final rawParams = (map['params'] as List?) ?? const [];

@@ -11,17 +11,10 @@ import '../data/models/public_album.dart';
 import '../data/models/remote_camera_file.dart';
 import '../data/repositories/album_repository.dart';
 import '../services/camera/camera_connection.dart';
+import '../services/camera/usb/usb_ptp_camera.dart';
 import '../services/staging_service.dart';
 import 'photo_library_provider.dart';
 import 'settings_provider.dart';
-
-enum CameraReadMode {
-  /// Read all existing photos on the camera SD card + monitor for new shots.
-  fullCard,
-
-  /// Fast mode: ignore old photos on the SD card and only receive new live shots.
-  liveOnly,
-}
 
 /// Shared "browse the camera card -> tick photos -> Import / Direct Server Upload" logic used
 /// by the USB and Wi-Fi (PTP/IP) screens. Subclasses only know how to open a
@@ -51,16 +44,12 @@ class CameraBrowserProvider extends ChangeNotifier {
   final Map<String, Uint8List> _thumbBytes = {};
   final Set<String> _newFileIds = {};
   final Set<String> _uploadedFileIds = {};
-  final Set<String> _liveOnlyBaselineHandles = {};
-
-  CameraReadMode _readMode = CameraReadMode.fullCard;
   Timer? _livePollTimer;
   StreamSubscription<int>? _eventSub;
   bool _eventPending = false;
   bool _draining = false;
   bool _polling = false;
   bool _autoImportLive = false;
-  bool _releasePtpAfterCapture = false;
 
   String? _selectedSlug;
   PublicAlbum? _selectedAlbum;
@@ -81,6 +70,8 @@ class CameraBrowserProvider extends ChangeNotifier {
 
   bool _disposed = false;
 
+  bool _appMode = true;
+
   // ---- state for the UI ---------------------------------------------------
 
   bool get isConnected => _connection != null;
@@ -99,13 +90,24 @@ class CameraBrowserProvider extends ChangeNotifier {
   String? get lastSummary => _lastSummary;
   int get selectedCount => _selected.length;
 
-  CameraReadMode get readMode => _readMode;
+  bool get appMode => _appMode;
   bool get autoImportLive => _autoImportLive;
-  bool get releasePtpAfterCapture => _releasePtpAfterCapture;
   Set<String> get newFileIds => _newFileIds;
   Set<String> get uploadedFileIds => _uploadedFileIds;
   bool isUploaded(String id) => _uploadedFileIds.contains(id);
   bool get hasCompletedFullCardRead => _fullCardReadComplete;
+
+  Future<void> setApplicationMode(bool enabled) async {
+    final conn = _connection;
+    if (conn is UsbPtpCamera) {
+      _appMode = await conn.setApplicationMode(enabled);
+    } else {
+      _appMode = enabled;
+    }
+    safeNotify();
+  }
+
+  Future<void> toggleAppMode() => setApplicationMode(!_appMode);
 
   String? get selectedSlug => _selectedSlug ?? _selectedAlbum?.slug;
   PublicAlbum? get selectedAlbum => _selectedAlbum;
@@ -135,24 +137,6 @@ class CameraBrowserProvider extends ChangeNotifier {
       _selectedSlug = effectiveSlug;
     }
     if (notify) safeNotify();
-  }
-
-  void setReleasePtpAfterCapture(bool enable) {
-    _releasePtpAfterCapture = enable;
-    safeNotify();
-  }
-
-  void setReadMode(CameraReadMode mode) {
-    if (_readMode == mode) return;
-    _readMode = mode;
-    safeNotify();
-    if (isConnected && !_busy && !_importing) {
-      if (mode == CameraReadMode.fullCard) {
-        loadFiles();
-      } else {
-        initializeLiveOnly();
-      }
-    }
   }
 
   void setAutoImportLive(bool enable) {
@@ -215,34 +199,10 @@ class CameraBrowserProvider extends ChangeNotifier {
     try {
       await WakelockPlus.enable();
     } catch (_) {}
-    if (_readMode == CameraReadMode.liveOnly) {
-      await initializeLiveOnly();
-    } else {
-      if (!_fullCardReadComplete || _files.isEmpty) {
-        await loadFiles();
-      }
+    if (!_fullCardReadComplete || _files.isEmpty) {
+      await loadFiles();
     }
     _startLivePolling();
-  }
-
-  Future<void> initializeLiveOnly() async {
-    final connection = _connection;
-    if (connection == null) return;
-    setBusy('Setting up Live Capture mode...');
-    try {
-      final handles = await connection.getHandleSet();
-      _liveOnlyBaselineHandles.clear();
-      _liveOnlyBaselineHandles.addAll(handles);
-      _files = const [];
-      _selected.clear();
-      _newFileIds.clear();
-      _busy = false;
-      _status = null;
-      safeNotify();
-    } catch (e) {
-      await _dropConnection();
-      setError(e);
-    }
   }
 
   Future<void> loadFiles({bool force = false}) async {
@@ -254,9 +214,12 @@ class CameraBrowserProvider extends ChangeNotifier {
     _listTotal = 0;
     try {
       _files = await connection.listFiles(
-        onProgress: (done, total) {
+        onProgress: (done, total, incrementalFiles) {
           _listDone = done;
           _listTotal = total;
+          if (incrementalFiles.isNotEmpty) {
+            _files = incrementalFiles;
+          }
           safeNotify();
         },
       );
@@ -336,7 +299,7 @@ class CameraBrowserProvider extends ChangeNotifier {
     }
     _polling = true;
     try {
-      final knownIds = _files.map((f) => f.id).toSet()..addAll(_liveOnlyBaselineHandles);
+      final knownIds = _files.map((f) => f.id).toSet();
       final newFiles = await connection.checkNewFiles(knownIds);
       if (newFiles.isNotEmpty && !_disposed && _connection == connection) {
         final updatedFiles = List<RemoteCameraFile>.from(_files);
@@ -367,12 +330,6 @@ class CameraBrowserProvider extends ChangeNotifier {
           } else {
             await _importFileList(newFiles, isLiveAutoImport: true);
           }
-        }
-
-        if (_releasePtpAfterCapture) {
-          _lastSummary = 'Photo received (${newFiles.first.name})! PTP session released so you can use camera LCD playback.';
-          await Future<void>.delayed(const Duration(milliseconds: 400));
-          await _dropConnection();
         }
       }
     } catch (_) {
@@ -645,7 +602,6 @@ class CameraBrowserProvider extends ChangeNotifier {
     _thumbFutures.clear();
     _thumbBytes.clear();
     _newFileIds.clear();
-    _liveOnlyBaselineHandles.clear();
     if (connection != null) {
       try {
         await connection.close();

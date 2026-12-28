@@ -9,7 +9,7 @@ abstract class CameraConnection {
 
   /// Lists images on the camera, newest first.
   Future<List<RemoteCameraFile>> listFiles({
-    void Function(int done, int total)? onProgress,
+    void Function(int done, int total, List<RemoteCameraFile> currentFiles)? onProgress,
   });
 
   /// Returns the set of all raw object handles currently on the card.

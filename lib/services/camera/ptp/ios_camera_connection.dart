@@ -25,7 +25,7 @@ class IosCameraConnection implements CameraConnection {
 
   @override
   Future<List<RemoteCameraFile>> listFiles({
-    void Function(int done, int total)? onProgress,
+    void Function(int done, int total, List<RemoteCameraFile> currentFiles)? onProgress,
   }) async {
     final raw = await _usb.call<List<Object?>>('listFiles') ?? const [];
     final files = <RemoteCameraFile>[];
@@ -46,7 +46,7 @@ class IosCameraConnection implements CameraConnection {
       );
     }
     files.sort((a, b) => b.effectiveDate.compareTo(a.effectiveDate));
-    onProgress?.call(files.length, files.length);
+    onProgress?.call(files.length, files.length, List.unmodifiable(files));
     return files;
   }
 

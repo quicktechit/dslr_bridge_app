@@ -16,13 +16,11 @@ class PtpIpTransport implements PtpTransport {
     this._command,
     this._commandReader,
     this._event,
-    this._eventReader,
   );
 
   final Socket _command;
   final _PacketReader _commandReader;
   final Socket _event;
-  final _PacketReader _eventReader;
 
   int _transactionId = 0;
 
@@ -72,7 +70,7 @@ class PtpIpTransport implements PtpTransport {
       }
       eventReader.startDraining();
 
-      return PtpIpTransport._(command, commandReader, event, eventReader);
+      return PtpIpTransport._(command, commandReader, event);
     } catch (_) {
       command.destroy();
       event?.destroy();
@@ -85,13 +83,15 @@ class PtpIpTransport implements PtpTransport {
     int opCode,
     List<int> params, {
     String? saveToPath,
+    Uint8List? payload,
     TransferProgress? onProgress,
   }) async {
     // OpenSession always uses transaction id 0; the rest count up from 1.
     final txId = opCode == PtpOp.openSession ? 0 : ++_transactionId;
+    final hasDataOut = payload != null && payload.isNotEmpty;
 
     final request = BytesBuilder()
-      ..add(u32le(1)) // data phase info: no data / data from camera
+      ..add(u32le(hasDataOut ? 2 : 1)) // data phase info: 1=no data/from camera, 2=data from host
       ..add(u16le(opCode))
       ..add(u32le(txId));
     for (final p in params) {
@@ -100,6 +100,22 @@ class PtpIpTransport implements PtpTransport {
     _command.add(
       PtpIpPacket.build(PtpIpType.operationRequest, request.toBytes()),
     );
+
+    if (hasDataOut) {
+      final startData = BytesBuilder()
+        ..add(u32le(txId))
+        ..add(u64le(payload.length));
+      _command.add(
+        PtpIpPacket.build(PtpIpType.startData, startData.toBytes()),
+      );
+
+      final endData = BytesBuilder()
+        ..add(u32le(txId))
+        ..add(payload);
+      _command.add(
+        PtpIpPacket.build(PtpIpType.endData, endData.toBytes()),
+      );
+    }
 
     IOSink? sink = saveToPath == null ? null : File(saveToPath).openWrite();
     final memory = saveToPath == null ? BytesBuilder(copy: false) : null;

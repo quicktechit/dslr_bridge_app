@@ -258,11 +258,12 @@ class UsbPtpHandler(
         val opCode = call.argument<Number>("opCode")!!.toInt()
         val params = (call.argument<List<Number>>("params") ?: emptyList()).map { it.toInt() }
         val savePath = call.argument<String>("saveToPath")
+        val payload = call.argument<ByteArray>("payload")
 
         // USB I/O blocks, so it runs off the main thread (one transaction at a time).
         worker.execute {
             try {
-                val reply = runTransaction(opCode, params, savePath)
+                val reply = runTransaction(opCode, params, savePath, payload)
                 mainHandler.post { result.success(reply) }
             } catch (e: Exception) {
                 mainHandler.post { result.error("PTP_ERROR", e.message ?: "USB transfer failed", null) }
@@ -270,7 +271,12 @@ class UsbPtpHandler(
         }
     }
 
-    private fun runTransaction(opCode: Int, params: List<Int>, savePath: String?): Map<String, Any?> {
+    private fun runTransaction(
+        opCode: Int,
+        params: List<Int>,
+        savePath: String?,
+        payload: ByteArray? = null
+    ): Map<String, Any?> {
         val conn = connection ?: throw IOException("Camera is not connected.")
         val epIn = inEndpoint ?: throw IOException("Camera is not connected.")
 
@@ -278,6 +284,10 @@ class UsbPtpHandler(
         val txId = if (opCode == OP_OPEN_SESSION) { transactionId = 0; 0 } else { ++transactionId }
         Log.d("PTP", "command 0x%04X".format(opCode))
         sendCommand(opCode, txId, params)
+
+        if (payload != null && payload.isNotEmpty()) {
+            sendData(opCode, txId, payload)
+        }
 
         val out: OutputStream = if (savePath != null) FileOutputStream(savePath) else ByteArrayOutputStream()
         try {
@@ -343,6 +353,21 @@ class UsbPtpHandler(
         } finally {
             out.close()
         }
+    }
+
+    private fun sendData(opCode: Int, txId: Int, payload: ByteArray) {
+        val conn = connection ?: throw IOException("Camera is not connected.")
+        val epOut = outEndpoint ?: throw IOException("Camera is not connected.")
+        val size = HEADER_SIZE + payload.size
+        val bb = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+        bb.putInt(size)
+        bb.putShort(TYPE_DATA.toShort())
+        bb.putShort(opCode.toShort())
+        bb.putInt(txId)
+        bb.put(payload)
+        val bytes = bb.array()
+        val written = conn.bulkTransfer(epOut, bytes, bytes.size, WRITE_TIMEOUT_MS)
+        if (written != bytes.size) throw IOException("USB data write failed.")
     }
 
     private fun sendCommand(opCode: Int, txId: Int, params: List<Int>) {

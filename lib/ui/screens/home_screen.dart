@@ -1,14 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/photo_library_provider.dart';
 import 'home_tab_content.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
-import 'review_screen.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -35,11 +33,9 @@ class _HomeScreenState extends State<HomeScreen>  {
 
   @override
   Widget build(BuildContext context) {
-    final library = context.watch<PhotoLibraryProvider>();
     final auth = context.watch<AuthProvider>();
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final pending = library.pendingCount;
 
     return Scaffold(
       appBar: AppBar(
@@ -60,11 +56,7 @@ class _HomeScreenState extends State<HomeScreen>  {
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.camera_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
+              child: Image.asset('assets/image/logo.png',width: 30,height: 30,fit: BoxFit.fill,),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -102,22 +94,6 @@ class _HomeScreenState extends State<HomeScreen>  {
           ],
         ),
         actions: [
-          if (_currentIndex == 0) ...[
-            IconButton(
-              tooltip: 'Review Staged Media',
-              icon: Badge(
-                isLabelVisible: pending > 0,
-                label: Text(
-                  '$pending',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 10),
-                ),
-                backgroundColor: AppTheme.brandGold,
-                textColor: AppTheme.darkWarmContrast,
-                child: const Icon(Icons.photo_library_outlined, size: 22),
-              ),
-              onPressed: () => _openScreen(const ReviewScreen()),
-            ),
-          ],
           if (auth.isLoggedIn)
             PopupMenuButton<String>(
               tooltip: 'Account Options',
@@ -227,25 +203,6 @@ class _HomeScreenState extends State<HomeScreen>  {
           const SettingsScreen(isEmbedded: true),
         ],
       ),
-      floatingActionButton: _currentIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: () => _openScreen(const ReviewScreen()),
-              icon: Badge(
-                isLabelVisible: pending > 0,
-                label: Text(
-                  '$pending',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
-                ),
-                backgroundColor: AppTheme.brandGold,
-                textColor: AppTheme.darkWarmContrast,
-                child: const Icon(Icons.photo_library_rounded),
-              ),
-              label: const Text(
-                'Review & Upload',
-                style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.2),
-              ),
-            )
-          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) {

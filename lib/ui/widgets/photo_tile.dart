@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -214,10 +215,11 @@ class _Preview extends StatelessWidget {
 
     final remoteUrl = photo.remoteThumbnailUrl ?? photo.remotePreviewUrl;
     if (remoteUrl != null && remoteUrl.trim().isNotEmpty) {
-      return Image.network(
-        remoteUrl,
+      return CachedNetworkImage(
+        imageUrl: remoteUrl,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stack) => placeholder,
+        placeholder: (context, url) => placeholder,
+        errorWidget: (context, url, error) => placeholder,
       );
     }
 

@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../providers/ftp_receive_provider.dart';
-import 'review_screen.dart';
 
 /// Option 4: in-app FTP server (wireless push).
 class FtpReceiveScreen extends StatelessWidget {
@@ -282,21 +281,6 @@ class FtpReceiveScreen extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 28),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const ReviewScreen()),
-              ),
-              icon: const Icon(Icons.photo_library_rounded),
-              label: const Text(
-                'Open Review Grid',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-            ),
-          ),
           const SizedBox(height: 24),
         ],
       ),

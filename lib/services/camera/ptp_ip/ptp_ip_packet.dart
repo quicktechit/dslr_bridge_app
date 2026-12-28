@@ -63,3 +63,8 @@ Uint8List u32le(int value) {
   final d = ByteData(4)..setUint32(0, value, Endian.little);
   return d.buffer.asUint8List();
 }
+
+Uint8List u64le(int value) {
+  final d = ByteData(8)..setUint64(0, value, Endian.little);
+  return d.buffer.asUint8List();
+}

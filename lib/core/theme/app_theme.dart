@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
   AppTheme._();
@@ -12,8 +12,11 @@ class AppTheme {
   static const Color rawBadge = Color(0xFFC8A86F);
   static const Color jpgBadge = Color(0xFF53B0C7);
 
-  // Deep slate-teal contrast tone
+  // Deep slate-teal contrast tone for dark theme
   static const Color darkWarmContrast = Color(0xFF0D181C);
+
+  // Warm cream studio background color for light theme
+  static const Color warmCreamBackground = Color(0xFFFFFCDF); // rgb(255, 252, 223)
 
   static const Color usbColor = Color(0xFF7C71ED);
   static const Color wifiColor = Color(0xFF38BDF8);
@@ -27,8 +30,8 @@ class AppTheme {
 
     final scheme = isDark
         ? const ColorScheme.dark(
-            surface: Color(0xFF0D171A),
-            surfaceContainerLow: Color(0xFF132024),
+            surface: AppTheme.darkWarmContrast, // Deep dark slate teal (0xFF0D181C)
+            surfaceContainerLow: Color(0xFF132227),
             surfaceContainer: Color(0xFF1A2B30),
             surfaceContainerHigh: Color(0xFF254149),
             surfaceContainerHighest: Color(0xFF31525C),
@@ -54,18 +57,18 @@ class AppTheme {
             outlineVariant: Color(0xFF2C454D),
           )
         : const ColorScheme.light(
-            surface: Color(0xFFFFFFFF), // Pure White Background
-            surfaceContainerLow: Color(0xFFF6F8F9),
-            surfaceContainer: Color(0xFFFFFFFF), // Pure White Cards
-            surfaceContainerHigh: Color(0xFFEDF3F5),
-            surfaceContainerHighest: Color(0xFFE2EDF0),
-            onSurface: Color(0xFF0D181C),
+            surface: AppTheme.warmCreamBackground, // Warm Cream Studio Background (0xFFFFFCDF)
+            surfaceContainerLow: Color(0xFFFAF6E4),
+            surfaceContainer: Color(0xFFFFFFFF), // Pure White Cards floating over cream background
+            surfaceContainerHigh: Color(0xFFF6F0D8),
+            surfaceContainerHighest: Color(0xFFEDE5C5),
+            onSurface: Color(0xFF0D181C), // Deep dark text contrast
             onSurfaceVariant: Color(0xFF476068),
-            primary: Color(0xFFC8A86F), // rgb(200, 168, 111) Main Gold
+            primary: Color(0xFFC8A86F), // Main Gold
             onPrimary: Color(0xFFFFFFFF),
             primaryContainer: Color(0xFFFAF3E6),
             onPrimaryContainer: Color(0xFF4A391D),
-            secondary: Color(0xFF254149), // rgb(37, 65, 73) Deep Teal
+            secondary: Color(0xFF254149), // Deep Teal
             onSecondary: Color(0xFFFFFFFF),
             secondaryContainer: Color(0xFFE5F0F3),
             onSecondaryContainer: Color(0xFF142429),
@@ -77,7 +80,7 @@ class AppTheme {
             onError: Color(0xFFFFFFFF),
             errorContainer: Color(0xFFFEE2E2),
             onErrorContainer: Color(0xFF991B1B),
-            outline: Color(0xFFBDCED3),
+            outline: Color(0xFFC5D2D6),
             outlineVariant: Color(0xFFE5EEF0),
           );
 
@@ -103,7 +106,9 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: scheme.surfaceContainer,
         elevation: isDark ? 0 : 2,
-        shadowColor: const Color(0xFF254149).withValues(alpha: 0.08),
+        shadowColor: isDark
+            ? const Color(0xFF000000).withValues(alpha: 0.3)
+            : const Color(0xFF254149).withValues(alpha: 0.08),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
@@ -112,6 +117,30 @@ class AppTheme {
             width: 1,
           ),
         ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surfaceContainer,
+        indicatorColor: scheme.primaryContainer,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return IconThemeData(color: scheme.primary);
+          }
+          return IconThemeData(color: scheme.onSurfaceVariant);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: scheme.primary,
+            );
+          }
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: scheme.onSurfaceVariant,
+          );
+        }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -189,3 +218,4 @@ class AppTheme {
     );
   }
 }
+

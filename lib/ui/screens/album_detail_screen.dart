@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -11,7 +11,6 @@ import '../../providers/album_provider.dart';
 import '../widgets/photo_tile.dart';
 import '../widgets/source_card.dart';
 import 'ftp_receive_screen.dart';
-import 'review_screen.dart';
 import 'usb_import_screen.dart';
 import 'wifi_import_screen.dart';
 
@@ -317,20 +316,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
             const SizedBox(height: 20),
 
             // Photos Grid Section
-            Row(
-              children: [
-                Text(
-                  'Album Media Grid',
-                  style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const Spacer(),
-                if (photos.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () => _openScreen(const ReviewScreen()),
-                    icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-                    label: const Text('Review & Upload'),
-                  ),
-              ],
+            Text(
+              'Album Media Grid',
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
 
